@@ -345,8 +345,8 @@ pidsk-controller = { git = "https://github.com/martinbudden/crate-pid-controller
 #sensor-fusion = { version = "0.1.15" }
 sensor-fusion = { git = "https://github.com/martinbudden/crate-sensor-fusion" }
 #sensor-fusion = { path = "../sensor-fusion" }
-blackbox-logger = { version = "0.1.13", default-features = false, optional = true }
-#blackbox-logger = { git = "https://github.com/martinbudden/crate-blackbox-logger", default-features = false, optional = true }
+#blackbox-logger = { version = "0.1.13", default-features = false, optional = true }
+blackbox-logger = { git = "https://github.com/martinbudden/crate-blackbox-logger", default-features = false, optional = true }
 #blackbox-logger = { path = "../blackbox-logger", default-features = false, optional = true }
 dshot-codec = { version = "0.1.3", default-features = false }
 #dshot-codec = { git = "https://github.com/martinbudden/crate-dshot-codec", default-features = false }
@@ -358,7 +358,7 @@ radio-controllers = { version = "0.1.9", default-features = false }
 #radio-controllers = { git = "https://github.com/martinbudden/crate-radio-controllers", default-features = false}
 #radio-controllers = { path = "../radio-controllers", default-features = false }
 #imu-sensors = { version = "0.1.7", default-features = false }
-imu-sensors = { git = "https://github.com/martinbudden/crate-imu-sensors", default-features = false }
+imu-sensors = { git = "https://github.com/martinbudden/crate-imu-sensors", default-features = false, features = ["vqm"]}
 #imu-sensors = { path = "../imu-sensors", default-features = false }
 
 paste = { version = "1.0.15", default-features = false }
