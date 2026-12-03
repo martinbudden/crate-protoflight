@@ -5,8 +5,8 @@ use crate::gps::{Geodetic, GeographicCoordinate};
 use super::{GpsSolution, GpsSolutionAbridged, GpsStatus};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "std", derive(derive_more::Display))]
-#[cfg_attr(feature = "std", display("Gps{{yaw_rate: {yaw_heading_radians}}}"))]
+#[cfg_attr(feature = "host", derive(derive_more::Display))]
+#[cfg_attr(feature = "host", display("Gps{{yaw_rate: {yaw_heading_radians}}}"))]
 pub struct GpsYawHeadingMessage {
     pub yaw_heading_radians: f32,
     pub delta_t: f32,

@@ -4,8 +4,8 @@ use vqm::Vector3f32;
 use vqm::MathMethods;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "std", derive(derive_more::Display))]
-#[cfg_attr(feature = "std", display("Gps{{long:{longitude_degrees}, lat:{latitude_degrees}, alt:{altitude_meters}}}"))]
+#[cfg_attr(feature = "host", derive(derive_more::Display))]
+#[cfg_attr(feature = "host", display("Gps{{long:{longitude_degrees}, lat:{latitude_degrees}, alt:{altitude_meters}}}"))]
 pub struct GeographicCoordinate {
     pub longitude_degrees: f32,
     pub latitude_degrees: f32,

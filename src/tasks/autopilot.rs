@@ -64,7 +64,7 @@ pub fn autopilot_receiver() -> Result<AutopilotReceiver, TaskInitError> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "std", derive(derive_more::Display))]
+#[cfg_attr(feature = "host", derive(derive_more::Display))]
 pub struct KalmanAccBiasMessage {
     pub acc_bias_ned_mps2: Vector3f32,
 }
@@ -77,7 +77,7 @@ impl Default for KalmanAccBiasMessage {
 
 impl KalmanAccBiasMessage {
     pub const fn new() -> Self {
-        Self { acc_bias_ned_mps2: Vector3f32::new( 0.0, 0.0,  0.0 ) }
+        Self { acc_bias_ned_mps2: Vector3f32::new(0.0, 0.0, 0.0) }
     }
 }
 

@@ -1,7 +1,6 @@
 use embassy_sync::{
     blocking_mutex::raw::CriticalSectionRawMutex,
     pubsub::WaitResult,
-    signal::Signal,
     watch::{Receiver, Sender, Watch},
 };
 
@@ -10,10 +9,10 @@ use static_cell::StaticCell;
 
 use imu_sensors::{AccSensitivity, AccUnits, GyroSensitivity, GyroUnits, Imu, ImuDevice, ImuError};
 use motor_mixers::MotorMixerMessage;
-#[cfg(feature = "autopilot")]
-use sensor_fusion::ImuIntegrator;
 use sensor_fusion::{MadgwickFilterf32, SensorFusion};
 use simple_bitset::BitSet64;
+#[cfg(feature = "autopilot")]
+use {embassy_sync::signal::Signal, sensor_fusion::ImuIntegrator};
 
 use crate::{
     boards::targets::BoardImu,

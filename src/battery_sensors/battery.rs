@@ -1,14 +1,11 @@
 #![cfg(feature = "battery")]
 #![allow(unused)]
 
+#[cfg(feature = "serde")]
+use ::serde::{Deserialize, Serialize};
 use core::ops::{Index, IndexMut};
 #[cfg(feature = "storage")]
-use sequential_storage::map::PostcardValue;
-#[cfg(feature = "serde")]
-use {
-    postcard::experimental::max_size::MaxSize,
-    serde::{Deserialize, Serialize},
-};
+use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum BatteryState {
@@ -21,7 +18,8 @@ pub enum BatteryState {
 }
 /// Per-profile battery settings (voltage thresholds, capacity).
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub struct BatteryProfile {
     /// maximum voltage per cell, used for auto-detecting battery voltage in 0.01V units, default is 430 (4.30V).
     pub max_cell_voltage_v_x100: u16,
@@ -70,7 +68,8 @@ impl BatteryProfile {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub struct BatteryProfiles {
     pub profiles: [BatteryProfile; Self::COUNT],
 }
@@ -107,7 +106,8 @@ impl IndexMut<usize> for BatteryProfiles {
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub struct BatteryConfig {
     pub vbat_not_present_cell_voltage: u16, // Between vbat_max_cell_voltage and 2*this is considered to be USB powered. Below this it is not present
     pub lvc_percentage: u8,                 // Percentage of throttle when lvc is triggered
@@ -264,9 +264,9 @@ mod test_traits {
     fn _is_normal<T: Sized + Send + Sync + Unpin>() {}
     fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
     #[cfg(feature = "serde")]
-    fn is_serde<T: Serialize + MaxSize + for<'a> Deserialize<'a>>() {}
+    fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "storage")]
-    fn is_storage<T: for<'a> PostcardValue<'a>>() {}
+    fn is_storage<T: MaxSize + for<'a> PostcardValue<'a>>() {}
 
     #[test]
     fn normal_types() {

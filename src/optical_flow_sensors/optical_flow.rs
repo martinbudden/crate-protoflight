@@ -5,21 +5,20 @@ use super::optical_flow_mock::OpticalFlowMock;
 use super::optical_flow_mt::OpticalFlowMt;
 
 use embassy_time::Duration;
-#[cfg(feature = "storage")]
-use sequential_storage::map::PostcardValue;
 use vqm::Vector2f32;
+
 #[cfg(feature = "serde")]
-use {
-    postcard::experimental::max_size::MaxSize,
-    serde::{Deserialize, Serialize},
-};
+use ::serde::{Deserialize, Serialize};
+#[cfg(feature = "storage")]
+use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
 
 // Type of optical_flow used/detected
 #[allow(missing_docs)]
 #[allow(unused)]
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub enum OpticalFlowType {
     #[default]
     Default = 0,
@@ -48,7 +47,7 @@ impl OpticalFlowType {
 impl PostcardValue<'_> for OpticalFlowType {}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "std", derive(derive_more::Display))]
+#[cfg_attr(feature = "host", derive(derive_more::Display))]
 #[cfg_attr(feature = "host", display("Vel{{x:velocity.x,y:velocity.y,z:velocity.z}}"))]
 pub struct OpticalFlowMessage {
     pub timestamp: Duration,
@@ -58,7 +57,7 @@ pub struct OpticalFlowMessage {
 
 impl OpticalFlowMessage {
     pub const fn new() -> Self {
-        Self { timestamp: Duration::MIN, velocity: Vector2f32::new( 0.0, 0.0 ), quality: 0 }
+        Self { timestamp: Duration::MIN, velocity: Vector2f32::new(0.0, 0.0), quality: 0 }
     }
 }
 
@@ -107,9 +106,9 @@ mod tests {
 
     fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
     #[cfg(feature = "serde")]
-    fn is_serde<T: Serialize + MaxSize + for<'a> Deserialize<'a>>() {}
+    fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "storage")]
-    fn is_storage<T: for<'a> PostcardValue<'a>>() {}
+    fn is_storage<T: MaxSize + for<'a> PostcardValue<'a>>() {}
     fn is_full_eq<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + Eq + PartialEq>() {}
 
     #[test]

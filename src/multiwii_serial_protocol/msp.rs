@@ -1,14 +1,11 @@
 use radio_controllers::{ModeActivationConditions, Rates, RcMode, RcModeDescriptor, RcModeLogic, RxChannel};
 use stream_buf::{StreamBufReader, StreamBufWriter};
-use vqm::{Quaternion,Vector3};
+use vqm::{Quaternion, Vector3};
 
-#[cfg(feature = "storage")]
-use sequential_storage::map::PostcardValue;
 #[cfg(feature = "serde")]
-use {
-    postcard::experimental::max_size::MaxSize,
-    serde::{Deserialize, Serialize},
-};
+use ::serde::{Deserialize, Serialize};
+#[cfg(feature = "storage")]
+use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
 
 use crate::config::{
     ConfigItem, ConfigPublisher, FailsafeProcedure, FailsafeSwitchMode, FastConfigItem, FastConfigPublisher,
@@ -46,12 +43,12 @@ pub struct MspSensorData {
     pub barometer_altitude_cm: u32,
     #[cfg(feature = "rangefinder")]
     pub rangefinder_altitude_cm: u32,
-    pub attitude: Vector3::<i16>,
+    pub attitude: Vector3<i16>,
     // an unexpected use of generic - I didn't expect it might be used this way when I wrote the quaternion code!.
     pub attitude_quaternion: Quaternion<u16>,
-    pub acc: Vector3::<i16>,
-    pub gyro: Vector3::<i16>,
-    pub mag: Vector3::<i16>,
+    pub acc: Vector3<i16>,
+    pub gyro: Vector3<i16>,
+    pub mag: Vector3<i16>,
     #[cfg(feature = "gps")]
     pub gps_solution: GpsSolutionAbridged,
 }
@@ -75,7 +72,8 @@ impl MspSensorData {
 }
 /// MSP configurator. Reads and writes data in Betaflight MSP-compatible format.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub struct Msp {
     pub version: u8,
 }

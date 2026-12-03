@@ -1,5 +1,6 @@
 /// Macro to generate boilerplate non-volatile storage loader routines.
 #[allow(unused)]
+#[cfg(feature = "storage")]
 #[rustfmt::skip]
 macro_rules! generate_config_handlers {
     ($location:expr, $prefix:ident, $key:expr, $buf_size:expr) => {
