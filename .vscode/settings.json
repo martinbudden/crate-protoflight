@@ -62,6 +62,7 @@
         "Cleanflight",
         "clippy",
         "clkin",
+        "Cllvm",
         "cmps",
         "codegen",
         "codespan",

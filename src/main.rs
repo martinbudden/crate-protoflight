@@ -40,6 +40,17 @@ use defmt_rtt as _;
 #[cfg(feature = "rtt-debug")]
 use panic_probe as _;
 
+// Defmt timestamp
+#[cfg(feature = "rtt-debug")]
+defmt::timestamp!("");
+
+// Defmt panic handler
+#[cfg(feature = "rtt-debug")]
+#[defmt::panic_handler]
+fn defmt_panic() -> ! {
+    panic_probe::hard_fault();
+}
+
 // =========================================================================
 // MANDATORY EMBEDDED PANIC HANDLER
 // =========================================================================

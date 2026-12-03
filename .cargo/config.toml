@@ -7,17 +7,19 @@
 # Configuration for Cortex-M4F / Cortex-M7F (Single-Precision FPUs)
 # Devices like: STM32F4, STM32F7 (SP variants), NXP Kinetis K64
 # -----------------------------------------------------------------------------
-[target.thumbv7em-none-eabihf]
+[target."thumbv7em-none-eabihf"]
 rustflags = [
     "-C", "target-cpu=cortex-m4",
     "-C", "llvm-args=--inline-threshold=250",
+    "-C", "link-arg=-Tlink.x",
+    "-C", "link-arg=-Tdefmt.x",
 ]
 
 # -----------------------------------------------------------------------------
 # Configuration for Cortex-M33 (Modern Armv8-M with FPU)
 # Devices like: Nordic nRF5340, STM32U5, LPC55S69, RP2350
 # -----------------------------------------------------------------------------
-[target.thumbv8m.main-none-eabihf]
+[target."thumbv8m.main-none-eabihf"]
 rustflags = [
     "-C", "target-cpu=cortex-m33",
     "-C", "llvm-args=--inline-threshold=250",
@@ -94,14 +96,14 @@ check-storage = [
 build-m7 = [
     "build", 
     "--target", "thumbv7em-none-eabihf", 
-    "--config", "target.thumbv7em-none-eabihf.rustflags=['-C', 'target-cpu=cortex-m7', '-C', 'inline-threshold=300']"
+    "--config", "target.thumbv7em-none-eabihf.rustflags=['-C', 'target-cpu=cortex-m7']"
 ]
 
 # Shortcut to run or flash specifically on the Cortex-M7
 run-m7 = [
     "run", 
     "--target", "thumbv7em-none-eabihf", 
-    "--config", "target.thumbv7em-none-eabihf.rustflags=['-C', 'target-cpu=cortex-m7', '-C', 'inline-threshold=300']"
+    "--config", "target.thumbv7em-none-eabihf.rustflags=['-C', 'target-cpu=cortex-m7']"
 ]
 
 test-rp235xa = [
@@ -177,11 +179,28 @@ check-omnibus-sd = [
 
 check-esp32s3 = "run --manifest-path xtask/Cargo.toml -- check-esp32s3"
 
-build-rp235xa = [
+
+build-openfc-lite = [
     "build",
     "--target", "thumbv8m.main-none-eabihf",
     "--no-default-features",
-    "--features", "libm,rp235xa,battery"
+    "--features",
+    "libm,rp235xb,openfc_lite,autopilot,barometer",
+]
+
+build-openfc-lite-mini = [
+    "build",
+    "--target", "thumbv8m.main-none-eabihf",
+    "--no-default-features",
+    "--features",
+    "libm,rp235xa,openfc_lite_mini,autopilot,barometer",
+]
+
+build-speedybee = [
+    "build",
+    "--target", "thumbv7em-none-eabihf",
+    "--no-default-features",
+    "--features", "libm,stm32,stm32f405,speedybee_f405_v4"
 ]
 
 run-rp235xa = [
@@ -190,13 +209,6 @@ run-rp235xa = [
     "--no-default-features",
     "--features",
     "libm,rp235xa,autopilot,barometer,battery,blackbox,gps,msp,osd,rpm_filters,rtt-debug"
-]
-
-build-stm32f405 = [
-    "build",
-    "--target", "thumbv7em-none-eabihf",
-    "--no-default-features",
-    "--features", "libm,stm32,stm32f405,speedybee_f405_v4"
 ]
 
 # Continuous Integration
