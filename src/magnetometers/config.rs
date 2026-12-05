@@ -51,6 +51,7 @@ impl Default for MagnetometerConfig {
 }
 
 impl MagnetometerConfig {
+    #[allow(unused)]
     pub const fn new() -> Self {
         Self {
             axis_order: AxisOrder::XPOS_YPOS_ZPOS,
