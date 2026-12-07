@@ -293,18 +293,18 @@ esp32s3 = [
 # Core Embassy executor and concurrency primitives
 embassy-executor = { version = "0.10.0", default-features = false }
 embassy-futures = { version = "0.1.2", default-features = false }
-embassy-time = { version = "0.5.1", default-features = false, features = ["defmt"]}
-embassy-sync = { version = "0.8.0", default-features = false }
+embassy-time = { version = "0.5.2", default-features = false}
+embassy-sync = { version = "0.9.0", default-features = false }
 embassy-embedded-hal = { version = "0.6.0", default-features = false, optional = true}
-embassy-usb = { version = "0.6.0", optional = true }
+embassy-usb = { version = "0.6.0", default-features = false, optional = true }
 
 static_cell = "2.1.1"
 critical-section = { version = "1.2.0" }
 
 # Hardware-specific Embassy HAL
-cortex-m-rt = { version = "0.7.5", optional = true }
+cortex-m-rt = { version = "0.7.7", optional = true }
 cortex-m = { version = "0.7.10", optional = true }
-embedded-hal = { version = "1.0" }
+embedded-hal = { version = "1.0.0" }
 embedded-hal-bus = { version = "0.3.0", optional = true }
 embedded-hal-async = { version = "1.0.0", default-features = false }
 embedded-io-async = { version ="0.7.0" }
@@ -312,7 +312,7 @@ embedded-sdmmc = { version = "0.10.0", default-features = false, features = ["lo
 
 # Debug support
 defmt = { version = "1.2.0", optional = true }
-defmt-rtt = { version = "1.3.0", optional = true } # Connects defmt macros to debug probe
+defmt-rtt = { version = "1.3.1", optional = true } # Connects defmt macros to debug probe
 defmt-serial = { version = "0.14.0", optional = true } # For ESP32
 defmt-print = { version = "1.2.0", optional = true } # For mock
 
@@ -326,7 +326,7 @@ panic-probe = { version = "1.0.0", features = ["print-defmt"], optional = true }
 embassy-stm32 = { version = "0.6.0", default-features = false, optional = true }
 
 # eps32 specific
-esp-hal = { version = "1.2.2", default-features = false, optional = true }
+esp-hal = { version = "1.2.3", default-features = false, optional = true }
 # available features: critical-section, default, defmt, esp32, esp32c2, esp32c3, esp32c5, esp32c6, esp32c61, esp32h2, esp32p4, esp32s2, esp32s3, esp32s31, exception-handler, float-save-restore, log-04, requires-unstable, rt, unstable
 xtensa-lx = { version = "0.13.0", default-features = false, optional = true }
 
@@ -336,9 +336,9 @@ num-traits = { version = "0.2.19", default-features = false }
 libm = { version = "0.2.16", optional = true }
 
 serde = { version = "1.0.229", default-features = false, features = ["derive"], optional = true }
-postcard = { version = "1.1.3", default-features = false, features = ["embedded-io", "experimental-derive"], optional = true }
-sequential-storage = { version = "8.0.1", default-features = false, optional = true, features = ["postcard"] }
-embedded-storage-async = { version = "0.4.1", default-features = false }
+postcard = { version = "1.2.0", default-features = false, features = ["embedded-io", "experimental-derive"], optional = true }
+sequential-storage = { version = "8.0.2", default-features = false, optional = true, features = ["postcard"] }
+embedded-storage-async = { version = "0.4.2", default-features = false }
 # In-memory storage simulator
 embedded-storage-file = { version = "0.3.0", default-features = false, optional = true }
 
@@ -378,14 +378,14 @@ imu-sensors = { version = "0.1.8" }
 paste = { version = "1.0.15", default-features = false, optional = true }
 
 #tinyrand = { version = "0.5.0" }
-log = { version = "0.4.33", default-features = false, features = ["max_level_info"]}
-env_logger = { version ="0.11.10", default-features = false, optional = true}
-env_filter = { version = "2.0.0", default-features = false, optional = true }
+log = { version = "0.4.35", default-features = false, features = ["max_level_info"]}
+env_logger = { version ="0.11.12", default-features = false, optional = true}
+env_filter = { version = "2.1.0", default-features = false, optional = true }
 rtt-target = { version = "0.6.2", optional = true }
 
 
 [dev-dependencies]
-approx = { version = "0.7.0", default-features = false }
+#approx = { version = "0.7.0", default-features = false }
 futures = "0.3.34"
 
 # see https://doc.rust-lang.org/cargo/reference/profiles.html

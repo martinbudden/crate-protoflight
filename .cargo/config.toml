@@ -57,7 +57,7 @@ test-host = [
     "test",
     "--target", "x86_64-unknown-linux-gnu",
     "--no-default-features",
-    "--features", "host,std,libm,autopilot,barometer,battery,blackbox,msp,osd,rpm_filters,rtt-debug"
+    "--features", "host,std,libm,autopilot,barometer,battery,blackbox,msp,osd,rpm_filters"
 ]
 test-serde = [
     "test",
@@ -76,7 +76,7 @@ check-host = [
     "check",
     "--target", "x86_64-unknown-linux-gnu",
     "--no-default-features",
-    "--features", "host,std,libm,autopilot,barometer,battery,blackbox,msp,osd,rpm_filters,rtt-debug"
+    "--features", "host,std,libm,autopilot,barometer,battery,blackbox,msp,osd,rpm_filters"
 ]
 check-serde = [
     "check",
@@ -180,12 +180,30 @@ check-omnibus-sd = [
 check-esp32s3 = "run --manifest-path xtask/Cargo.toml -- check-esp32s3"
 
 
+build-pico2 = [
+    "build",
+    "--target", "thumbv8m.main-none-eabihf",
+    "--no-default-features",
+    "--features",
+    "libm,rpi_pico2,autopilot,barometer,magnetometer,msp,osd,rangefinder,rpm_filters,rtt-debug"
+    #"rp2350,libm,autopilot,barometer,battery,blackbox,gps,msp,osd,rpm_filters,rtt-debug"
+]
+
+build-madflight = [
+    "build",
+    "--target", "thumbv8m.main-none-eabihf",
+    "--no-default-features",
+    "--features",
+    "libm,madflight_fc3,autopilot,barometer,magnetometer,osd,rangefinder,rtt-debug",
+    #"rp2350,libm,autopilot,barometer,battery,blackbox,msp,osd,rpm_filters,rtt-debug"
+]
+
 build-openfc-lite = [
     "build",
     "--target", "thumbv8m.main-none-eabihf",
     "--no-default-features",
     "--features",
-    "libm,rp235xb,openfc_lite,autopilot,barometer",
+    "libm,rp235xb,openfc_lite,autopilot,barometer,rtt-debug",
 ]
 
 build-openfc-lite-mini = [
@@ -193,14 +211,14 @@ build-openfc-lite-mini = [
     "--target", "thumbv8m.main-none-eabihf",
     "--no-default-features",
     "--features",
-    "libm,rp235xa,openfc_lite_mini,autopilot,barometer",
+    "libm,rp235xa,openfc_lite_mini,autopilot,barometer,rtt-debug",
 ]
 
 build-speedybee = [
     "build",
     "--target", "thumbv7em-none-eabihf",
     "--no-default-features",
-    "--features", "libm,stm32,stm32f405,speedybee_f405_v4"
+    "--features", "libm,stm32,stm32f405,speedybee_f405_v4,rtt-debug"
 ]
 
 run-rp235xa = [

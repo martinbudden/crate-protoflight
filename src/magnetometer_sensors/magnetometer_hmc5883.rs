@@ -1,6 +1,3 @@
-#![allow(unused)]
-#![cfg(feature = "magnetometer")]
-
 use crate::barometer_sensors::SharedI2cBus;
 
 use super::{MagnetometerCommon, MagnetometerDevice, MagnetometerI2cError};
@@ -22,6 +19,7 @@ impl MagnetometerDevice for MagnetometerHmc5883 {
     }
 }
 
+#[allow(unused)]
 struct Reg;
 
 impl Reg {
@@ -35,7 +33,7 @@ impl Reg {
 impl MagnetometerHmc5883 {
     // The HMC5883 only supports a single I2C address.
     const I2C_ADDRESS: u8 = 0x1E;
-    const CHIP_ID: u8 = 0x48;
+    const _CHIP_ID: u8 = 0x48;
 
     pub const fn new(bus: &'static SharedI2cBus) -> Self {
         Self { common: MagnetometerCommon::new(bus, Self::I2C_ADDRESS) }
