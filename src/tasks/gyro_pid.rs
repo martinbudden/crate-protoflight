@@ -175,7 +175,7 @@ pub async fn run(ctx: &'static mut GyroPidContext<BoardImu>) {
             // We really shouldn't get here, so consider this sort of failsafe handling.
             log::error!("GYRO_PID iteration failed: {err:?}");
         }
-        if loop_count.is_multiple_of(1000) {
+        if loop_count.is_multiple_of(1_000) {
             log::info!("        GYRO_PID: loop {loop_count}");
         }
         loop_count = loop_count.wrapping_add(1);
@@ -193,8 +193,7 @@ async fn gyro_pid_loop_iteration(ctx: &mut GyroPidContext<BoardImu>) -> Result<(
     let delta_duration = measurement_timestamp.duration_since(ctx.imu_previous_measurement_timestamp);
     ctx.imu_previous_measurement_timestamp = measurement_timestamp;
     #[allow(clippy::cast_precision_loss)]
-    let dt = (delta_duration.as_nanos() as f32) * 1_000_000_000.0;
-
+    let dt = delta_duration.as_nanos() as f32 * 1e-9;
     // Filter the acc and gyro values. This includes RPM notch filtering, if that is enabled.
     let (acc_mps2, gyro_rps) = ctx.imu_filters.update(acc_unfiltered_mps2, gyro_unfiltered_rps, dt);
 

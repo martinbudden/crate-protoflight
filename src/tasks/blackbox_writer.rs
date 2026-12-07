@@ -61,7 +61,14 @@ static BLACKBOX_WRITER_CTX: StaticCell<BlackboxWriterContext> = StaticCell::new(
 /// Attempts to create the blackbox writer context.
 /// Returns `None` if the hardware or filesystem fails to mount.
 #[cfg(all(not(feature = "host"), feature = "sdcard"))]
-pub fn init(volume: SdCardVolume) -> Option<&'static mut BlackboxWriterContext> {
+pub fn init(volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriterContext> {
+    let volume = match volume {
+        Some(v) => v,
+        None => {
+            log::error!("BLACKBOX: SD card volume not available.");
+            return None;
+        }
+    };
     // Open the root directory directly out of the 'static volume
     let mut root_dir = match volume.open_root_dir() {
         Ok(dir) => dir,
@@ -97,7 +104,7 @@ pub fn init(volume: SdCardVolume) -> Option<&'static mut BlackboxWriterContext> 
 }
 
 #[cfg(all(not(feature = "host"), not(feature = "sdcard")))]
-pub fn init(_volume: SdCardVolume) -> Option<&'static mut BlackboxWriterContext> {
+pub fn init(_volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriterContext> {
     let ctx = BlackboxWriterContext {
         volume: (),
         root_dir: (),
@@ -110,7 +117,7 @@ pub fn init(_volume: SdCardVolume) -> Option<&'static mut BlackboxWriterContext>
 }
 
 #[cfg(feature = "host")]
-pub fn init(_volume: SdCardVolume) -> Option<&'static mut BlackboxWriterContext> {
+pub fn init(_volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriterContext> {
     use std::fs::OpenOptions;
 
     log::info!("BLACKBOX: Running on host environment. Target file: blackbox_log.bbl");
@@ -140,8 +147,11 @@ pub async fn run(ctx: &'static mut BlackboxWriterContext) {
     log::info!("BLACKBOX WRITER: task started. Log file is armed.");
 
     let mut loop_count: u32 = 0;
+    log::info!("BLACKBOX WRITER: wait.");
     loop {
-        match BLACKBOX_WRITE_QUEUE.receive().await {
+        let received = BLACKBOX_WRITE_QUEUE.receive().await;
+        log::info!("BLACKBOX WRITER: received item.");
+        match received {
             BlackboxWriteItem::Data(block) => {
                 #[cfg(any(feature = "host", feature = "sdcard"))]
                 append_to_sector_buffer(

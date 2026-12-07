@@ -144,7 +144,7 @@ pub async fn run(ctx: &'static mut AutopilotContext) {
         let imu_integral_message = IMU_INTEGRAL_SIGNAL.wait().await;
         let time_us = Instant::now().as_micros();
         #[allow(clippy::cast_precision_loss)]
-        let delta_t = (ctx.time_previous_us - time_us) as f32 * 1e-6;
+        let delta_t = time_us.saturating_sub(ctx.time_previous_us) as f32 * 1e-6;
         ctx.time_previous_us = time_us;
 
         // *********************

@@ -119,31 +119,20 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
     );
 
     //let rx_ctx = tasks::rx::init(board.radio_uart_rx, board.radio_uart_tx, config.rx, config.rates);
-    let rx_ctx = if let Some(radio_uart_rx) = board.radio_uart_rx
-        && let Some(radio_uart_tx) = board.radio_uart_tx
-    {
-        Some(tasks::rx::init(radio_uart_rx, radio_uart_tx, config.rx, config.rates))
-    } else {
-        None
-    };
-    let failsafe_ctx = if rx_ctx.is_some() { Some(tasks::failsafe::init(&config.failsafe)) } else { None };
+    let rx_ctx = tasks::rx::init(board.radio_uart_rx, board.radio_uart_tx, config.rx, config.rates);
+    let failsafe_ctx = tasks::failsafe::init(&config.failsafe);
 
     #[cfg(feature = "usb")]
-    let usb_ctx = if let Some(usb_device) = board.usb_device { Some(tasks::usb::init(usb_device)) } else { None };
+    let usb_ctx = board.usb_device.map(tasks::usb::init);
 
     // TODO: Initialize the MSP task context with the UART provided by the Board Support Package.
     #[cfg(feature = "msp")]
-    let msp_ctx = if let Some(usb_sender) = board.usb_sender
-        && let Some(usb_receiver) = board.usb_receiver
-    {
-        Some(tasks::msp::init(usb_sender, usb_receiver))
-    } else {
-        None
-    };
-
+    let msp_ctx = board
+        .usb_sender
+        .zip(board.usb_receiver)
+        .map(|(usb_sender, usb_receiver)| tasks::msp::init(usb_sender, usb_receiver));
     #[cfg(feature = "blackbox")]
-    let blackbox_writer_ctx =
-        if let Some(sdcard_volume) = board.sdcard_volume { tasks::blackbox_writer::init(sdcard_volume) } else { None };
+    let blackbox_writer_ctx = tasks::blackbox_writer::init(board.sdcard_volume);
     #[cfg(feature = "blackbox")]
     let blackbox_encoder_ctx = tasks::blackbox_encoder::init(config.blackbox);
 
@@ -200,16 +189,13 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
 
     motor_mixer_spawner
         .spawn(tasks::motor_mixer::run(motor_mixer_ctx).map_err(|_| TaskInitError::MotorMixerSpawnFailed)?);
-    if let Some(rx_ctx) = rx_ctx {
-        rx_spawner.spawn(tasks::rx::run(rx_ctx?).map_err(|_| TaskInitError::RxSpawnFailed)?);
-    }
+
+    rx_spawner.spawn(tasks::rx::run(rx_ctx?).map_err(|_| TaskInitError::RxSpawnFailed)?);
     // Run the failsafe task if its context was created.
-    if let Some(failsafe_ctx) = failsafe_ctx
-        && let Ok(failsafe_task) = tasks::failsafe::run(failsafe_ctx?)
-    {
+    let failsafe_task = tasks::failsafe::run(failsafe_ctx?);
+    if let Ok(failsafe_task) = failsafe_task {
         rx_spawner.spawn(failsafe_task);
     }
-
     let rx_spawner = (); // prevent rx_spawner from being inadvertently reused
 
     #[cfg(feature = "blackbox")]

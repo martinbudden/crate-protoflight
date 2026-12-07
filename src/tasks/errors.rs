@@ -38,6 +38,8 @@ pub enum TaskInitError {
 
     RangefinderPublisherFailed,
     RangefinderSubscriberFailed,
+
+    MspInitFailed,
 }
 
 impl TaskInitError {
@@ -82,6 +84,8 @@ impl TaskInitError {
 
             Self::RangefinderPublisherFailed => "RangefinderPublisherFailed",
             Self::RangefinderSubscriberFailed => "RangefinderSubscriberFailed",
+
+            Self::MspInitFailed => "MspInitFailed",
         }
     }
 }

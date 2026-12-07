@@ -69,8 +69,9 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
 async fn main(spawner: embassy_executor::Spawner) {
     if let Err(e) = crate::tasks::init(spawner).await {
         // {:?} uses the derived Debug name automatically
-        _ = e;
+        //_ = e;
         //defmt::error!("Init error: {}", e.as_str());
+        log::error!("Initialization failed: {e:?}");
         #[allow(clippy::panic)]
         {
             panic!("Initialization failed");

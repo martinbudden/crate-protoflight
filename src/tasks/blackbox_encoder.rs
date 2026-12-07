@@ -95,6 +95,7 @@ impl BlackboxWriteBlock {
 
     #[inline]
     pub fn send_data_to_blackbox_writer_task(data: &[u8], overflow_counter: &mut u32) -> bool {
+        //log::info!("BLACKBOX: sending data{:?}", data.len());
         let mut ret = false;
         //let _overflow_counter_in = *overflow_counter;
         // Loop through the slice in chunks matching BlackboxWriteBlock capacity
@@ -246,6 +247,7 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
         loop_count = loop_count.wrapping_add(1);
     }
     log::info!("    BLACKBOX: header written {loop_count}");
+    ctx.blackbox.set_state(LoggerState::Running);
 
     loop_count = 0;
     let mut force_i_frame = false;
@@ -255,6 +257,7 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
         let time_us = gyro_pid_msg.time_us;
         // non-blocking
         if let Some(setpoint_message) = ctx.setpoint_receiver.try_get() {
+            log::info!("    BLACKBOX: setpoint message received");
             // if we have a new `setpoint_message` then update `ctx.setpoint_message` so that the most up to date `setpoint_message` is used.
             ctx.setpoint_message = setpoint_message;
             let mut slow_data = slow_data_from(ctx.setpoint_message);
@@ -300,7 +303,10 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
             ctx.blackbox.set_gps_data(gps_data);
         }
 
+        //log::info!("    BLACKBOX: state {}", ctx.blackbox.state().discriminant());
         let len = ctx.blackbox.update(&mut SliceEncoder::new(&mut ctx.buffer), time_us, force_i_frame);
+        //log::info!("    BLACKBOX: len {len}");
+
         // Force the blackbox logger to write an I Frame (keyframe) the next time around if there was an overflow.
         force_i_frame =
             BlackboxWriteBlock::send_data_to_blackbox_writer_task(&ctx.buffer[..len], &mut ctx.overflow_counter);

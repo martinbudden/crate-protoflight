@@ -66,7 +66,7 @@ pub struct FailsafeContext {
 pub fn init(config: &FailsafeConfig) -> Result<&'static mut FailsafeContext, TaskInitError> {
     let ctx = FailsafeContext {
         failsafe_publisher: FAILSAFE_PUB_SUB_CHANNEL.publisher().map_err(|_| TaskInitError::FailsafePublisherFailed)?,
-        failsafe_handler: FailsafeHandler::new(config)?,
+        failsafe_handler: FailsafeHandler::new(config),
         rx_message: RxMessage::new(),
         rx_message_receiver: rx_message_receiver()?,
     };
@@ -142,13 +142,12 @@ pub enum FailsafeState {
 
 pub struct FailsafeHandler {
     state: FailsafeState,
-    rx_receiver: RxMessageReceiver,
     loss_detected_at: u32,
 }
 
 impl FailsafeHandler {
-    pub fn new(config: &FailsafeConfig) -> Result<Self, TaskInitError> {
-        Ok(Self { state: FailsafeState::Idle, rx_receiver: rx_message_receiver()?, loss_detected_at: 0 })
+    pub fn new(config: &FailsafeConfig) -> Self {
+        Self { state: FailsafeState::Idle, loss_detected_at: 0 }
     }
 }
 
