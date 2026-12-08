@@ -72,8 +72,7 @@ pub struct RxContext {
     //uart_tx: Option<RadioUartTx>,
     rx_message_sender: RxMessageSender,
     rx_status_sender: RxStatusMessageSender,
-    failsafe_controls_receiver: FailsafeMessageReceiver,
-    failsafe_controls: Option<FailsafeMessage>,
+    failsafe_receiver: FailsafeMessageReceiver,
     config_subscriber: ConfigSubscriber,
     /// To publish in-flight adjustments.
     config_publisher: ConfigPublisher,
@@ -107,8 +106,7 @@ pub fn init(
         radio,
         rx_message_sender: rx_message_sender(),
         rx_status_sender: rx_status_message_sender(),
-        failsafe_controls_receiver: failsafe_message_receiver()?,
-        failsafe_controls: None,
+        failsafe_receiver: failsafe_message_receiver()?,
         config_subscriber: config_subscriber()?,
         config_publisher: config_publisher()?,
         fast_config_publisher: fast_config_publisher()?,
@@ -187,7 +185,7 @@ pub async fn run(ctx: &'static mut RxContext) {
         #[cfg(not(feature = "autopilot"))]
         let autopilot_message = None;
 
-        if let Some(failsafe_controls_message) = ctx.failsafe_controls_receiver.try_changed() {
+        if let Some(failsafe_controls_message) = ctx.failsafe_receiver.try_changed() {
             #[allow(clippy::match_same_arms)]
             match failsafe_controls_message.state {
                 FailsafeState::Landing => {

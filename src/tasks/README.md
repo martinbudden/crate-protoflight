@@ -49,7 +49,7 @@ Protoflight uses them in the following way:
 | `KALMAN_ACC_BIAS_SIGNAL`       | `Signal` | `KalmanAccBiasMessage` | 1               | autopilot       | gyro/pid                      |
 | `RX_WATCH`                     | `Watch`  | `RxMessage`            | 2               | rx              | gyro/pid, autopilot           |
 | `RX_STATUS_WATCH`              | `Watch`  | `RxStatusMessage`      | 1               | rx              | failsafe                      |
-| `FAILSAFE_WATCH`               | `Watch`  | `FailsafeMessage`      | 1               | failsafe        | rx                            |
+| `FAILSAFE_WATCH`               | `Watch`  | `FailsafeMessage`      | 3               | failsafe        | rx, autopilot, osd            |
 | `gyro/pid_WATCH`               | `Watch`  | `GyroPidMessage`       | 3               | gyro/pid        | blackbox, osd, autopilot      |
 | `SETPOINT_WATCH`               | `Watch`  | `SetpointMessage`      | 3               | gyro/pid        | blackbox, osd                 |
 | `AUTOPILOT_WATCH`              | `Watch`  | `RxMessage`            | 1               | autopilot       | rx                            |
@@ -59,7 +59,6 @@ Protoflight uses them in the following way:
 | `GPS_PUB_SUB_CHANNEL`          | `PubSub` | `GpsMessage`           | 4               | gps             | autopilot, blackbox, msp, osd |
 | `OPTICAL_FLOW_PUB_SUB_CHANNEL` | `PubSub` | `OpticalFlowMessage`   | 4               | optical flow    | autopilot, msp, osd           |
 | `RANGEFINDER_PUB_SUB_CHANNEL`  | `PubSub` | `RangefinderMessage`   | 4               | rangefinder     | autopilot, msp, osd           |
-| `FAILSAFE_PUB_SUB_CHANNEL`     | `PubSub` | `FailsafeMessage`      | 3               | failsafe        | rx, autopilot                 |
 
 `FastConfigItem` and `ConfigItem` are normally sent by the `msp` task, but can also be sent by the `rx` task for in-flight adjustments.
 

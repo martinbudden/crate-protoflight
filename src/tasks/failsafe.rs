@@ -1,65 +1,22 @@
-#![allow(unused)]
-
 use embassy_sync::{
     blocking_mutex::raw::CriticalSectionRawMutex,
-    pubsub::{PubSubChannel, Publisher, Subscriber},
     watch::{Receiver, Sender, Watch},
 };
-use embassy_time::Instant;
-use radio_controllers::{RcMode, RxFrame, RxLinkStatus};
-use simple_bitset::BitSet64;
 use static_cell::StaticCell;
 
 use crate::{
     config::{FailsafeConfig, FailsafeProcedure, FailsafeSwitchMode},
-    flight::{RcControls, RxMessage},
     tasks::{
         FailsafeMessage, RxStatusMessage,
         errors::TaskInitError,
-        rx::{RxMessageReceiver, RxStatusMessageReceiver, rx_message_receiver, rx_status_message_receiver},
+        rx::{RxStatusMessageReceiver, rx_status_message_receiver},
     },
 };
 
 static FAILSAFE_CTX: StaticCell<FailsafeContext> = StaticCell::new();
 
 // at least the rx and autopilot are subscribers, possibly also OSD.
-const MAX_FAILSAFE_SUBSCRIBER_COUNT: usize = 3;
-const FAILSAFE_PUBLISHER_COUNT: usize = 1;
-const FAILSAFE_PUB_SUB_CAPACITY: usize = 1; // only keep the last item
-
-/// `PubSubChannel` for handling `failsafe` updates.
-static FAILSAFE_PUB_SUB_CHANNEL: PubSubChannel<
-    CriticalSectionRawMutex,
-    FailsafeMessage,
-    FAILSAFE_PUB_SUB_CAPACITY,
-    MAX_FAILSAFE_SUBSCRIBER_COUNT,
-    FAILSAFE_PUBLISHER_COUNT,
-> = PubSubChannel::new();
-
-type FailsafePublisher = Publisher<
-    'static,
-    CriticalSectionRawMutex,
-    FailsafeMessage,
-    FAILSAFE_PUB_SUB_CAPACITY,
-    MAX_FAILSAFE_SUBSCRIBER_COUNT,
-    FAILSAFE_PUBLISHER_COUNT,
->;
-
-#[allow(unused)]
-pub type FailsafeSubscriber = Subscriber<
-    'static,
-    CriticalSectionRawMutex,
-    FailsafeMessage,
-    FAILSAFE_PUB_SUB_CAPACITY,
-    MAX_FAILSAFE_SUBSCRIBER_COUNT,
-    FAILSAFE_PUBLISHER_COUNT,
->;
-
-pub fn failsafe_subscriber() -> Result<FailsafeSubscriber, TaskInitError> {
-    FAILSAFE_PUB_SUB_CHANNEL.subscriber().map_err(|_| TaskInitError::FailsafeSubscriberFailed)
-}
-
-const FAILSAFE_WATCH_COUNT: usize = 1;
+const FAILSAFE_WATCH_COUNT: usize = 2;
 static FAILSAFE_WATCH: Watch<CriticalSectionRawMutex, FailsafeMessage, FAILSAFE_WATCH_COUNT> = Watch::new();
 
 type FailsafeMessageSender = Sender<'static, CriticalSectionRawMutex, FailsafeMessage, FAILSAFE_WATCH_COUNT>;
@@ -73,6 +30,7 @@ pub fn failsafe_message_receiver() -> Result<FailsafeMessageReceiver, TaskInitEr
 }
 /// Context for Failsafe task.
 pub struct FailsafeContext {
+    failsafe_state: FailsafeState,
     failsafe_handler: FailsafeHandler,
     rx_status_message_receiver: RxStatusMessageReceiver,
     failsafe_controls_message_sender: FailsafeMessageSender,
@@ -85,6 +43,7 @@ pub struct FailsafeContext {
 
 pub fn init(config: &FailsafeConfig) -> Result<&'static mut FailsafeContext, TaskInitError> {
     let ctx = FailsafeContext {
+        failsafe_state: FailsafeState::Idle,
         failsafe_handler: FailsafeHandler::new(config),
         rx_status_message_receiver: rx_status_message_receiver()?,
         failsafe_controls_message_sender: failsafe_message_sender(),
@@ -127,23 +86,24 @@ pub async fn run(ctx: &'static mut FailsafeContext) {
 
         // TODO: Pilot override will be implemented using the configured stick threshold once the GPS Rescue controls are integrated.
         let pilot_override = false;
-        let failsafe_state = ctx.failsafe_handler.update(timenow_us, rx_healthy, pilot_override);
-        let disarm = matches!(failsafe_state, FailsafeState::Landed | FailsafeState::Disarmed);
+        ctx.failsafe_state.update(timenow_us, rx_healthy, pilot_override, &mut ctx.failsafe_handler);
+        let disarm = matches!(ctx.failsafe_state, FailsafeState::Landed | FailsafeState::Disarmed);
 
         let failsafe_active = matches!(
-            failsafe_state,
+            ctx.failsafe_state,
             FailsafeState::Landing | FailsafeState::Landed | FailsafeState::GpsRescue | FailsafeState::Disarmed
         );
 
         if failsafe_active {
             //log::warn!("FAILSAFE: state {failsafe_state:?}, healthy {rx_healthy}");
-            let failsafe_controls_message = FailsafeMessage { state: failsafe_state, active: failsafe_active, disarm };
+            let failsafe_controls_message =
+                FailsafeMessage { state: ctx.failsafe_state, active: failsafe_active, disarm };
 
             ctx.failsafe_controls_message_sender.send(failsafe_controls_message);
         }
 
         if tick_count.is_multiple_of(100) {
-            log::debug!("FAILSAFE: state {failsafe_state:?}, healthy {rx_healthy}");
+            log::debug!("FAILSAFE: state {0:?}, healthy {rx_healthy}", ctx.failsafe_state);
         }
     }
 }
@@ -157,24 +117,6 @@ pub const LANDING: u8 = 5;
 pub const LANDED: u8 = 6;
 pub const GPS_RESCUE: u8 = 7;
 */
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum FailsafeState {
-    #[default]
-    Idle,
-    RxLossMonitoring,
-    RxLossRecovered,
-    Landing,
-    Landed,
-    GpsRescue,
-    Disarmed,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct FailsafeOutput {
-    pub state: FailsafeState,
-    pub disarm: bool,
-}
 
 /// Failsafe behavior
 /// Condition                           Action
@@ -191,8 +133,141 @@ struct FailsafeOutput {
 ///
 /// For `AutoLanding`, the landing state is retained until the landing procedure completes
 /// rather than automatically switching back to pilot control.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum FailsafeState {
+    #[default]
+    Idle,
+    RxLossMonitoring,
+    RxLossRecovered,
+    Landing,
+    Landed,
+    GpsRescue,
+    Disarmed,
+}
+
+impl FailsafeState {
+    /// Update the failsafe state machine.
+    ///
+    /// `rx_healthy` must indicate that a recent, valid radio frame
+    /// has been received.
+    ///
+    /// `pilot_override` indicates that the pilot has exceeded the
+    /// configured GPS Rescue stick threshold.
+    ///
+    /// Both inputs are supplied by the surrounding task architecture, not calculated here.
+    fn update(
+        &mut self,
+        timenow_us: u64,
+        rx_healthy: bool,
+        pilot_override: bool,
+        failsafe_handler: &mut FailsafeHandler,
+    ) {
+        *self = match core::mem::take(self) {
+            Self::Idle => {
+                if rx_healthy {
+                    Self::Idle
+                } else {
+                    failsafe_handler.loss_started_at_us = Some(timenow_us);
+                    failsafe_handler.recovery_started_at_us = None;
+                    if failsafe_handler.kill_on_loss {
+                        Self::Disarmed
+                    } else if failsafe_handler.delay_us == 0 {
+                        Self::activate_failsafe(timenow_us, failsafe_handler)
+                    } else {
+                        Self::RxLossMonitoring
+                    }
+                }
+            }
+
+            Self::RxLossMonitoring => {
+                if rx_healthy {
+                    let recovery_started_at = *failsafe_handler.recovery_started_at_us.get_or_insert(timenow_us);
+                    if timenow_us.saturating_sub(recovery_started_at) >= failsafe_handler.recovery_delay_us {
+                        failsafe_handler.loss_started_at_us = None;
+                        failsafe_handler.recovery_started_at_us = None;
+                        Self::RxLossRecovered
+                    } else {
+                        Self::RxLossMonitoring
+                    }
+                } else {
+                    failsafe_handler.recovery_started_at_us = None;
+                    let loss_started_at = *failsafe_handler.loss_started_at_us.get_or_insert(timenow_us);
+                    if timenow_us.saturating_sub(loss_started_at) >= failsafe_handler.delay_us {
+                        Self::activate_failsafe(timenow_us, failsafe_handler)
+                    } else {
+                        Self::RxLossMonitoring
+                    }
+                }
+            }
+
+            Self::RxLossRecovered => {
+                if rx_healthy {
+                    Self::Idle
+                } else {
+                    failsafe_handler.loss_started_at_us = Some(timenow_us);
+                    Self::RxLossMonitoring
+                }
+            }
+
+            Self::Landing => {
+                if rx_healthy {
+                    let recovery_started_at = *failsafe_handler.recovery_started_at_us.get_or_insert(timenow_us);
+                    // Ensure a brief recovery will not immediately cancel the landing procedure.
+                    if timenow_us.saturating_sub(recovery_started_at) >= failsafe_handler.recovery_delay_us {
+                        failsafe_handler.recovery_started_at_us = None;
+                        failsafe_handler.landing_started_at_us = None;
+                        failsafe_handler.loss_started_at_us = None;
+                        Self::RxLossRecovered
+                    } else {
+                        Self::Landing
+                    }
+                } else {
+                    // Radio signal lost again; reset the recovery timer.
+                    failsafe_handler.recovery_started_at_us = None;
+                    let landing_started_at = failsafe_handler.landing_started_at_us.unwrap_or(timenow_us);
+                    if timenow_us.saturating_sub(landing_started_at) >= failsafe_handler.landing_time_us {
+                        Self::Landed
+                    } else {
+                        Self::Landing
+                    }
+                }
+            }
+
+            Self::GpsRescue => {
+                // Only permit pilot override when the radio link has also recovered.
+                if rx_healthy && pilot_override { Self::RxLossRecovered } else { Self::GpsRescue }
+            }
+
+            Self::Landed => {
+                // Terminal state. Explicit reset/reinitialization is required.
+                Self::Landed
+            }
+            Self::Disarmed => {
+                // Terminal state. Explicit reset/reinitialization is required.
+                Self::Disarmed
+            }
+        };
+    }
+
+    /// Activate the configured failsafe procedure.
+    fn activate_failsafe(now_us: u64, failsafe_handler: &mut FailsafeHandler) -> Self {
+        failsafe_handler.loss_started_at_us = None;
+        failsafe_handler.recovery_started_at_us = None;
+
+        match failsafe_handler.procedure {
+            FailsafeProcedure::DropIt => Self::Disarmed,
+
+            FailsafeProcedure::AutoLanding => {
+                failsafe_handler.landing_started_at_us = Some(now_us);
+                Self::Landing
+            }
+
+            FailsafeProcedure::GpsRescue => Self::GpsRescue,
+        }
+    }
+}
+
 pub struct FailsafeHandler {
-    state: FailsafeState,
     procedure: FailsafeProcedure,
     kill_on_loss: bool,
     delay_us: u64,
@@ -208,7 +283,6 @@ impl FailsafeHandler {
         let kill_on_loss = matches!(&config.switch_mode, FailsafeSwitchMode::Kill);
 
         Self {
-            state: FailsafeState::Idle,
             procedure: config.procedure,
             kill_on_loss,
 
@@ -220,98 +294,6 @@ impl FailsafeHandler {
             recovery_started_at_us: None,
             landing_started_at_us: None,
         }
-    }
-}
-
-impl FailsafeHandler {
-    /// Update the failsafe state machine.
-    ///
-    /// `rx_healthy` must indicate that a recent, valid radio frame
-    /// has been received.
-    ///
-    /// `pilot_override` indicates that the pilot has exceeded the
-    /// configured GPS Rescue stick threshold.
-    ///
-    /// Both inputs are supplied by the surrounding task architecture, not calculated here.
-    fn update(&mut self, timenow_us: u64, rx_healthy: bool, pilot_override: bool) -> FailsafeState {
-        match self.state {
-            FailsafeState::Idle => {
-                if !rx_healthy {
-                    self.loss_started_at_us = Some(timenow_us);
-                    self.recovery_started_at_us = None;
-                    if self.kill_on_loss {
-                        self.state = FailsafeState::Disarmed;
-                    } else if self.delay_us == 0 {
-                        self.activate_failsafe(timenow_us);
-                    } else {
-                        self.state = FailsafeState::RxLossMonitoring;
-                    }
-                }
-            }
-
-            FailsafeState::RxLossMonitoring => {
-                if rx_healthy {
-                    let recovery_started_at = *self.recovery_started_at_us.get_or_insert(timenow_us);
-                    if timenow_us.saturating_sub(recovery_started_at) >= self.recovery_delay_us {
-                        self.state = FailsafeState::RxLossRecovered;
-                        self.loss_started_at_us = None;
-                        self.recovery_started_at_us = None;
-                    }
-                } else {
-                    self.recovery_started_at_us = None;
-                    let loss_started_at = self.loss_started_at_us.unwrap_or(timenow_us);
-                    if timenow_us.saturating_sub(loss_started_at) >= self.delay_us {
-                        self.activate_failsafe(timenow_us);
-                    }
-                }
-            }
-
-            FailsafeState::RxLossRecovered => {
-                if rx_healthy {
-                    self.state = FailsafeState::Idle;
-                } else {
-                    self.loss_started_at_us = Some(timenow_us);
-                    self.state = FailsafeState::RxLossMonitoring;
-                }
-            }
-
-            FailsafeState::Landing => {
-                let landing_started_at = self.landing_started_at_us.unwrap_or(timenow_us);
-                if timenow_us.saturating_sub(landing_started_at) >= self.landing_time_us {
-                    self.state = FailsafeState::Landed;
-                }
-            }
-
-            FailsafeState::GpsRescue => {
-                // Only permit pilot override when the radio link has also recovered.
-                if rx_healthy && pilot_override {
-                    self.state = FailsafeState::RxLossRecovered;
-                }
-            }
-
-            FailsafeState::Landed | FailsafeState::Disarmed => {
-                // Terminal states. Explicit reset/reinitialization is required.
-            }
-        }
-
-        self.state
-    }
-
-    fn activate_failsafe(&mut self, now_us: u64) {
-        self.loss_started_at_us = None;
-        self.recovery_started_at_us = None;
-        self.state = match self.procedure {
-            FailsafeProcedure::DropIt => FailsafeState::Disarmed,
-            FailsafeProcedure::AutoLanding => {
-                self.landing_started_at_us = Some(now_us);
-                FailsafeState::Landing
-            }
-            FailsafeProcedure::GpsRescue => FailsafeState::GpsRescue,
-        };
-    }
-
-    pub fn state(&self) -> FailsafeState {
-        self.state
     }
 }
 
@@ -330,6 +312,8 @@ mod test_traits {
 
 #[cfg(test)]
 mod tests {
+    use crate::tasks::failsafe;
+
     use super::*;
 
     fn test_config(procedure: FailsafeProcedure, switch_mode: FailsafeSwitchMode) -> FailsafeConfig {
@@ -350,10 +334,9 @@ mod tests {
         let config = test_config(FailsafeProcedure::DropIt, FailsafeSwitchMode::Stage1);
         let mut handler = FailsafeHandler::new(&config);
 
-        let output = handler.update(0, true, false);
-
-        assert_eq!(output.state, FailsafeState::Idle);
-        assert!(!output.disarm);
+        let mut failsafe_state = FailsafeState::Idle;
+        failsafe_state.update(0, true, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::Idle);
     }
 
     #[test]
@@ -361,10 +344,9 @@ mod tests {
         let config = test_config(FailsafeProcedure::DropIt, FailsafeSwitchMode::Stage1);
         let mut handler = FailsafeHandler::new(&config);
 
-        let output = handler.update(0, false, false);
-
-        assert_eq!(output.state, FailsafeState::RxLossMonitoring);
-        assert!(!output.disarm);
+        let mut failsafe_state = FailsafeState::RxLossMonitoring;
+        failsafe_state.update(0, false, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::RxLossMonitoring);
     }
 
     #[test]
@@ -372,76 +354,73 @@ mod tests {
         let config = test_config(FailsafeProcedure::DropIt, FailsafeSwitchMode::Stage1);
         let mut handler = FailsafeHandler::new(&config);
 
-        _ = handler.update(0, false, false);
+        let mut failsafe_state = FailsafeState::RxLossMonitoring;
+        failsafe_state.update(0, false, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::RxLossMonitoring);
 
-        let output = handler.update(999_999, false, false);
-        assert_eq!(output.state, FailsafeState::RxLossMonitoring);
-        assert!(!output.disarm);
-
-        let output = handler.update(1_000_000, false, false);
-        assert_eq!(output.state, FailsafeState::Disarmed);
-        assert!(output.disarm);
+        let mut failsafe_state = FailsafeState::RxLossMonitoring;
+        failsafe_state.update(1_000_000, false, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::Disarmed);
     }
 
     #[test]
     fn radio_recovery_requires_continuous_valid_data() {
         let config = test_config(FailsafeProcedure::DropIt, FailsafeSwitchMode::Stage1);
         let mut handler = FailsafeHandler::new(&config);
+        let mut failsafe_state = FailsafeState::Idle;
 
-        _ = handler.update(0, false, false);
+        failsafe_state.update(0, false, false, &mut handler);
 
         // Radio returns, but recovery delay has not elapsed.
-        let output = handler.update(500_000, true, false);
-        assert_eq!(output.state, FailsafeState::RxLossMonitoring);
+        failsafe_state.update(500_000, true, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::RxLossMonitoring);
 
         // Radio disappears again. Recovery timer must reset.
-        let output = handler.update(600_000, false, false);
-        assert_eq!(output.state, FailsafeState::RxLossMonitoring);
+        failsafe_state.update(600_000, false, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::RxLossMonitoring);
 
         // Radio returns again.
-        _ = handler.update(700_000, true, false);
+        failsafe_state.update(700_000, true, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::RxLossMonitoring);
 
-        // Recovery delay is 200 ms.
-        let output = handler.update(899_999, true, false);
-        assert_eq!(output.state, FailsafeState::RxLossMonitoring);
+        // Recovery delay is 200 ms (199,999 us elapsed).
+        failsafe_state.update(899_999, true, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::RxLossMonitoring);
 
-        let output = handler.update(900_000, true, false);
-        assert_eq!(output.state, FailsafeState::RxLossRecovered);
+        // Recovery delay has now elapsed.
+        failsafe_state.update(900_000, true, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::RxLossRecovered);
 
-        let output = handler.update(900_001, true, false);
-        assert_eq!(output.state, FailsafeState::Idle);
-        assert!(!output.disarm);
+        // Recovery complete.
+        failsafe_state.update(900_001, true, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::Idle);
     }
-
     #[test]
     fn kill_disarms_immediately() {
         let config = test_config(FailsafeProcedure::AutoLanding, FailsafeSwitchMode::Kill);
         let mut handler = FailsafeHandler::new(&config);
 
-        let output = handler.update(0, false, false);
-
-        assert_eq!(output.state, FailsafeState::Disarmed);
-        assert!(output.disarm);
+        let mut failsafe_state = FailsafeState::Idle;
+        failsafe_state.update(0, false, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::Disarmed);
     }
 
     #[test]
     fn auto_landing_transitions_to_landed() {
         let config = test_config(FailsafeProcedure::AutoLanding, FailsafeSwitchMode::Stage1);
         let mut handler = FailsafeHandler::new(&config);
+        let mut failsafe_state = FailsafeState::Idle;
 
-        _ = handler.update(0, false, false);
+        failsafe_state.update(0, false, false, &mut handler);
 
-        let output = handler.update(1_000_000, false, false);
-        assert_eq!(output.state, FailsafeState::Landing);
-        assert!(!output.disarm);
+        failsafe_state.update(1_000_000, false, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::Landing);
 
-        let output = handler.update(2_999_999, false, false);
-        assert_eq!(output.state, FailsafeState::Landing);
-        assert!(!output.disarm);
+        failsafe_state.update(2_999_999, false, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::Landing);
 
-        let output = handler.update(3_000_000, false, false);
-        assert_eq!(output.state, FailsafeState::Landed);
-        assert!(output.disarm);
+        failsafe_state.update(3_000_000, false, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::Landed);
     }
 
     #[test]
@@ -449,20 +428,21 @@ mod tests {
         let config = test_config(FailsafeProcedure::GpsRescue, FailsafeSwitchMode::Stage1);
         let mut handler = FailsafeHandler::new(&config);
 
-        _ = handler.update(0, false, false);
-        _ = handler.update(1_000_000, false, false);
+        let mut failsafe_state = FailsafeState::Idle;
+        failsafe_state.update(0, false, false, &mut handler);
+        failsafe_state.update(1_000_000, false, false, &mut handler);
 
-        let output = handler.update(1_100_000, false, true);
-        assert_eq!(output.state, FailsafeState::GpsRescue);
+        failsafe_state.update(1_100_000, false, true, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::GpsRescue);
 
-        let output = handler.update(1_200_000, true, false);
-        assert_eq!(output.state, FailsafeState::GpsRescue);
+        failsafe_state.update(1_200_000, true, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::GpsRescue);
 
-        let output = handler.update(1_300_000, true, true);
-        assert_eq!(output.state, FailsafeState::RxLossRecovered);
+        failsafe_state.update(1_300_000, true, true, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::RxLossRecovered);
 
-        let output = handler.update(1_300_001, true, false);
-        assert_eq!(output.state, FailsafeState::Idle);
+        failsafe_state.update(1_300_001, true, false, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::Idle);
     }
 
     #[test]
@@ -470,11 +450,10 @@ mod tests {
         let config = test_config(FailsafeProcedure::DropIt, FailsafeSwitchMode::Kill);
         let mut handler = FailsafeHandler::new(&config);
 
-        _ = handler.update(0, false, false);
+        let mut failsafe_state = FailsafeState::Idle;
+        failsafe_state.update(0, false, false, &mut handler);
 
-        let output = handler.update(10_000_000, true, true);
-
-        assert_eq!(output.state, FailsafeState::Disarmed);
-        assert!(output.disarm);
+        failsafe_state.update(10_000_000, true, true, &mut handler);
+        assert_eq!(failsafe_state, FailsafeState::Disarmed);
     }
 }

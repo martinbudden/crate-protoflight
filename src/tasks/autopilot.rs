@@ -5,7 +5,6 @@ use embassy_sync::pubsub::WaitResult;
 use embassy_time::Instant;
 use vqm::Vector3f32;
 
-#[allow(unused)]
 use embassy_futures::yield_now;
 use embassy_sync::{
     blocking_mutex::raw::CriticalSectionRawMutex,
@@ -19,7 +18,7 @@ use crate::{
     flight::RxMessage,
     tasks::{
         errors::TaskInitError,
-        failsafe::{FailsafeState, FailsafeSubscriber, failsafe_subscriber},
+        failsafe::{FailsafeMessageReceiver, FailsafeState, failsafe_message_receiver},
         gyro_pid::{GyroPidReceiver, IMU_INTEGRAL_SIGNAL, gyro_pid_receiver},
         rx::{RxMessageReceiver, rx_message_receiver},
     },
@@ -86,7 +85,7 @@ impl KalmanAccBiasMessage {
 pub struct AutopilotContext {
     gyro_pid_receiver: GyroPidReceiver,
     rx_receiver: RxMessageReceiver,
-    failsafe_subscriber: FailsafeSubscriber,
+    failsafe_receiver: FailsafeMessageReceiver,
     autopilot_sender: AutopilotSender,
     autopilot: Autopilot,
     time_previous_us: u64,
@@ -109,7 +108,7 @@ pub fn init() -> Result<&'static mut AutopilotContext, TaskInitError> {
     let ctx = AutopilotContext {
         gyro_pid_receiver: gyro_pid_receiver()?,
         rx_receiver: rx_message_receiver()?,
-        failsafe_subscriber: failsafe_subscriber()?,
+        failsafe_receiver: failsafe_message_receiver()?,
         autopilot_sender: autopilot_sender(),
         autopilot: Autopilot::new(),
         time_previous_us: 0,
@@ -223,7 +222,7 @@ pub async fn run(ctx: &'static mut AutopilotContext) {
         {
             if let Some(gyro_pid_message) = ctx.gyro_pid_receiver.try_get() {
                 let rx_message = ctx.rx_receiver.try_changed();
-                if let Some(WaitResult::Message(failsafe_message)) = ctx.failsafe_subscriber.try_next_message() {
+                if let Some(failsafe_message) = ctx.failsafe_receiver.try_get() {
                     ctx.failsafe_state = failsafe_message.state;
                 }
                 if let Some(rc_controls) = ctx.autopilot.update(
