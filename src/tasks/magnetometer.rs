@@ -37,6 +37,7 @@ type MagnetometerPublisher = Publisher<
     MAGNETOMETER_PUBLISHER_COUNT,
 >;
 
+#[allow(unused)]
 pub type MagnetometerSubscriber = Subscriber<
     'static,
     CriticalSectionRawMutex,
@@ -46,6 +47,7 @@ pub type MagnetometerSubscriber = Subscriber<
     MAGNETOMETER_PUBLISHER_COUNT,
 >;
 
+#[allow(unused)]
 pub fn magnetometer_subscriber() -> Result<MagnetometerSubscriber, TaskInitError> {
     MAGNETOMETER_PUB_SUB_CHANNEL.subscriber().map_err(|_| TaskInitError::MagnetometerSubscriberFailed)
 }

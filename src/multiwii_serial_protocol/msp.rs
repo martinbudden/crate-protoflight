@@ -41,6 +41,8 @@ pub enum MspResult {
 pub struct MspSensorData {
     #[cfg(feature = "barometer")]
     pub barometer_altitude_cm: u32,
+    #[cfg(feature = "battery")]
+    pub battery_voltage_x100: u16,
     #[cfg(feature = "rangefinder")]
     pub rangefinder_altitude_cm: u32,
     pub attitude: Vector3<i16>,
@@ -58,6 +60,8 @@ impl MspSensorData {
         Self {
             #[cfg(feature = "barometer")]
             barometer_altitude_cm: 0,
+            #[cfg(feature = "battery")]
+            battery_voltage_x100: 0,
             #[cfg(feature = "rangefinder")]
             rangefinder_altitude_cm: 0,
             attitude: Vector3::<i16>::new(0, 0, 0),

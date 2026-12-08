@@ -1,4 +1,3 @@
-#![allow(unused)]
 use embassy_sync::{
     blocking_mutex::raw::CriticalSectionRawMutex,
     pubsub::WaitResult,
@@ -6,13 +5,11 @@ use embassy_sync::{
 };
 
 use embassy_time::{Duration, with_timeout};
-#[cfg(not(feature = "autopilot"))]
-use env_logger::WriteStyle::Auto;
 use radio_controllers::{Radio, Rates, RatesConfig, RcModes, RxChannels, RxFrame, RxLinkStatus};
 use static_cell::StaticCell;
 
-#[cfg(not(feature = "autopilot"))]
-use crate::autopilot;
+#[cfg(feature = "autopilot")]
+use super::autopilot::{AutopilotReceiver, autopilot_receiver};
 use crate::{
     boards::{RadioUartRx, RadioUartTx},
     config::{
@@ -24,7 +21,6 @@ use crate::{
         FailsafeMessage, FailsafeState, RxStatusMessage,
         errors::TaskInitError,
         failsafe::{FailsafeMessageReceiver, failsafe_message_receiver},
-        rx,
     },
 };
 
@@ -57,9 +53,6 @@ pub fn rx_status_message_receiver() -> Result<RxStatusMessageReceiver, TaskInitE
     RX_STATUS_WATCH.receiver().ok_or(TaskInitError::RxStatusWatchCountTooLow)
 }
 
-#[cfg(feature = "autopilot")]
-use super::autopilot::{AutopilotReceiver, autopilot_receiver};
-
 pub enum RxReadResult {
     Data(usize),
     Timeout,
@@ -71,8 +64,8 @@ pub struct RxContext {
     //uart_rx: Option<RadioUartRx>,
     //uart_tx: Option<RadioUartTx>,
     rx_message_sender: RxMessageSender,
-    rx_status_sender: RxStatusMessageSender,
-    failsafe_receiver: FailsafeMessageReceiver,
+    rx_status_message_sender: RxStatusMessageSender,
+    failsafe_message_receiver: FailsafeMessageReceiver,
     config_subscriber: ConfigSubscriber,
     /// To publish in-flight adjustments.
     config_publisher: ConfigPublisher,
@@ -84,7 +77,7 @@ pub struct RxContext {
     buf: [u8; Self::BUF_SIZE],
 
     // Timestamp of the last valid channel frame.
-    last_rx_timestamp_us: u64,
+    _last_rx_timestamp_us: u64,
     rx_message: RxMessage,
     channels: RxChannels,
     #[cfg(feature = "autopilot")]
@@ -105,8 +98,8 @@ pub fn init(
     let ctx = RxContext {
         radio,
         rx_message_sender: rx_message_sender(),
-        rx_status_sender: rx_status_message_sender(),
-        failsafe_receiver: failsafe_message_receiver()?,
+        rx_status_message_sender: rx_status_message_sender(),
+        failsafe_message_receiver: failsafe_message_receiver()?,
         config_subscriber: config_subscriber()?,
         config_publisher: config_publisher()?,
         fast_config_publisher: fast_config_publisher()?,
@@ -114,7 +107,7 @@ pub fn init(
         rc_modes: RcModes::new().with_mac_arm(),
         rc_adjustments: RcAdjustments::new(),
         buf: [0u8; RxContext::BUF_SIZE],
-        last_rx_timestamp_us: 0,
+        _last_rx_timestamp_us: 0,
         rx_message: RxMessage::new(),
         channels: RxChannels::new(),
         #[cfg(feature = "autopilot")]
@@ -144,7 +137,7 @@ pub async fn run(ctx: &'static mut RxContext) {
             RxReadResult::Data(n) => {
                 for &byte in &ctx.buf[..n] {
                     if let Some(rx_frame) = ctx.radio.on_byte_received(byte)
-                        && let RxFrame::ChannelsLinkStatus { mut channels, link_status } = rx_frame
+                        && let RxFrame::ChannelsLinkStatus { channels, link_status } = rx_frame
                     {
                         ctx.channels = channels;
 
@@ -159,7 +152,7 @@ pub async fn run(ctx: &'static mut RxContext) {
 
                         // Publish radio status for the failsafe task.
                         let timestamp_us = embassy_time::Instant::now().as_micros();
-                        ctx.rx_status_sender.send(RxStatusMessage {
+                        ctx.rx_status_message_sender.send(RxStatusMessage {
                             signal_received: true,
                             last_rx_timestamp_us: timestamp_us,
                             rx_message: ctx.rx_message,
@@ -183,9 +176,9 @@ pub async fn run(ctx: &'static mut RxContext) {
         #[cfg(feature = "autopilot")]
         let autopilot_message = ctx.autopilot_receiver.try_changed();
         #[cfg(not(feature = "autopilot"))]
-        let autopilot_message = None;
+        let autopilot_message = Option::<RxMessage>::None;
 
-        if let Some(failsafe_controls_message) = ctx.failsafe_receiver.try_changed() {
+        if let Some(failsafe_controls_message) = ctx.failsafe_message_receiver.try_changed() {
             #[allow(clippy::match_same_arms)]
             match failsafe_controls_message.state {
                 FailsafeState::Landing => {
@@ -274,7 +267,7 @@ impl RxContext {
     }
 }
 impl RxContext {
-    fn select_control_source(
+    fn _select_control_source(
         rx_message: RxMessage,
         failsafe_controls_message: Option<FailsafeMessage>,
         autopilot_message: Option<RxMessage>,
@@ -292,7 +285,7 @@ impl RxContext {
                 rx_message.rc_controls = autopilot_message.rc_controls;
             }
         }
-        let Some(failsafe_controls_message) = failsafe_controls_message else {
+        let Some(_failsafe_controls_message) = failsafe_controls_message else {
             return rx_message;
         };
         rx_message

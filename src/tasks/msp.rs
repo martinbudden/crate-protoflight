@@ -1,15 +1,11 @@
 #![cfg(feature = "msp")]
-#![allow(unused)]
 
-use {
-    static_cell::StaticCell,
-    stream_buf::{StreamBufReader, StreamBufWriter},
-};
+use ::static_cell::StaticCell;
 
 use crate::{
     boards::{UsbReceiver, UsbSender},
     config::{ConfigPublisher, FastConfigPublisher, config_publisher, fast_config_publisher},
-    multiwii_serial_protocol::{Msp, MspParser, MspPort, MspSensorData, MspStream},
+    multiwii_serial_protocol::{MspParser, MspPort, MspSensorData},
     tasks::errors::TaskInitError,
 };
 
@@ -37,25 +33,26 @@ use crate::tasks::rangefinder::{RangefinderSubscriber, rangefinder_subscriber};
 static MSP_CTX: StaticCell<MspContext> = StaticCell::new();
 
 /// Context for MSP task.
+#[allow(unused)]
 pub struct MspContext {
-    pub fast_config_publisher: FastConfigPublisher,
-    pub config_publisher: ConfigPublisher,
+    fast_config_publisher: FastConfigPublisher,
+    config_publisher: ConfigPublisher,
     #[cfg(feature = "barometer")]
-    pub barometer_subscriber: BarometerSubscriber,
+    barometer_subscriber: BarometerSubscriber,
     #[cfg(feature = "battery")]
-    pub battery_subscriber: BatterySubscriber,
+    battery_subscriber: BatterySubscriber,
     #[cfg(feature = "gps")]
-    pub gps_subscriber: GpsSubscriber,
+    gps_subscriber: GpsSubscriber,
     #[cfg(feature = "magnetometer")]
-    pub magnetometer_subscriber: MagnetometerSubscriber,
+    magnetometer_subscriber: MagnetometerSubscriber,
     #[cfg(feature = "optical_flow")]
-    pub optical_flow_subscriber: OpticalFlowSubscriber,
+    optical_flow_subscriber: OpticalFlowSubscriber,
     #[cfg(feature = "rangefinder")]
-    pub rangefinder_subscriber: RangefinderSubscriber,
-    pub msp_sensor_data: MspSensorData,
+    rangefinder_subscriber: RangefinderSubscriber,
+    msp_sensor_data: MspSensorData,
 
-    pub msp_parser: MspParser,
-    pub msp_port: MspPort,
+    msp_parser: MspParser,
+    msp_port: MspPort,
 }
 
 pub fn init(usb_sender: UsbSender, usb_receiver: UsbReceiver) -> Result<&'static mut MspContext, TaskInitError> {
@@ -141,6 +138,16 @@ pub async fn run(ctx: &'static mut MspContext) {
             {
                 ctx.msp_sensor_data.barometer_altitude_cm =
                     ((barometer_message.altitude_m * 100.0) as i32).cast_unsigned();
+            }
+        }
+
+        #[cfg(feature = "battery")]
+        if let Some(wait_result) = ctx.battery_subscriber.try_next_message()
+            && let embassy_sync::pubsub::WaitResult::Message(battery_message) = wait_result
+        {
+            #[allow(clippy::cast_possible_truncation)]
+            {
+                ctx.msp_sensor_data.battery_voltage_x100 = battery_message.voltage.display_filtered_x100;
             }
         }
 

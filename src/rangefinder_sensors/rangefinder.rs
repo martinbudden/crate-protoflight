@@ -1,5 +1,3 @@
-#![allow(unused)]
-
 #[cfg(feature = "rangefinder")]
 use super::rangefinder_hcsr04::RangefinderHcsr04;
 use super::rangefinder_mock::RangefinderMock;

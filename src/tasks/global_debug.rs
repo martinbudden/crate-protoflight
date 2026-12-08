@@ -1,6 +1,6 @@
-#![allow(unused)]
 /// Sets a global debug value if the "debug" feature is enabled.
 /// Does absolutely nothing if the feature is disabled.
+#[allow(unused)]
 macro_rules! debug_set {
     ($mode:expr, $index:expr, $value:expr) => {
         #[cfg(feature = "debug")]
@@ -8,6 +8,7 @@ macro_rules! debug_set {
     };
 }
 
+#[allow(unused)]
 macro_rules! debug_set_mode {
     ($mode:expr) => {
         #[cfg(feature = "debug")]
@@ -29,6 +30,7 @@ pub struct GlobalDebug {
 
 impl GlobalDebug {
     pub const COUNT: usize = 8;
+    #[allow(unused)]
     pub const COUNT_U8: u8 = 8;
 
     /// Create a new, zero-initialized atomic instance.
@@ -52,10 +54,12 @@ impl GlobalDebug {
 
 impl GlobalDebug {
     /// Sets the debug mode.
+    #[allow(unused)]
     pub fn set_mode(&self, mode: DebugMode) {
         self.mode.store(mode as u8, Ordering::Relaxed);
     }
 
+    #[allow(unused)]
     pub fn set_mode_u8(&self, mode: u8) {
         self.mode.store(mode, Ordering::Relaxed);
     }

@@ -12,14 +12,14 @@ use motor_mixers::MotorMixerMessage;
 use sensor_fusion::{MadgwickFilterf32, SensorFusion};
 use simple_bitset::BitSet64;
 #[cfg(feature = "autopilot")]
-use {embassy_sync::signal::Signal, sensor_fusion::ImuIntegrator};
+use {crate::tasks::ImuIntegralMessage, embassy_sync::signal::Signal, sensor_fusion::ImuIntegrator};
 
 use crate::{
     boards::targets::BoardImu,
     config::{FastConfigSubscriber, fast_config_subscriber},
     flight::{FilterAccGyro, FlightController, ImuFilterBank, ImuFilterBankConfig, RcControls, VehicleControl},
     tasks::{
-        GyroPidMessage, ImuIntegralMessage, SetpointMessage,
+        GyroPidMessage, SetpointMessage,
         errors::TaskInitError,
         motor_mixer::MOTOR_MIXER_SIGNAL,
         rx::{RxMessageReceiver, rx_message_receiver},

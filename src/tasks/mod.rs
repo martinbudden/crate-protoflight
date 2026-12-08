@@ -28,7 +28,10 @@ mod usb;
 pub use errors::TaskInitError;
 pub use failsafe::FailsafeState;
 pub use init::init;
-pub use messages::{FailsafeMessage, GyroPidMessage, ImuIntegralMessage, RxStatusMessage, SetpointMessage};
+pub use messages::{FailsafeMessage, GyroPidMessage, RxStatusMessage, SetpointMessage};
+
+#[cfg(feature = "autopilot")]
+pub use messages::ImuIntegralMessage;
 
 #[allow(unused)]
 #[cfg(feature = "debug")]
