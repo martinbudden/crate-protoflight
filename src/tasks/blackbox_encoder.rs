@@ -257,7 +257,7 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
         let time_us = gyro_pid_msg.time_us;
         // non-blocking
         if let Some(setpoint_message) = ctx.setpoint_receiver.try_get() {
-            log::info!("    BLACKBOX: setpoint message received");
+            //log::info!("    BLACKBOX: setpoint message received");
             // if we have a new `setpoint_message` then update `ctx.setpoint_message` so that the most up to date `setpoint_message` is used.
             ctx.setpoint_message = setpoint_message;
             let mut slow_data = slow_data_from(ctx.setpoint_message);

@@ -2,6 +2,8 @@ use num_traits::ConstOne;
 use sensor_fusion::ImuIntegral;
 use simple_bitset::BitSet64;
 use vqm::{UnitQuaternionf32, Vector3f32, Vector4f32};
+
+use crate::{flight::RxMessage, tasks::FailsafeState};
 /*
 Current Estimates for GyroPidMessage:
 AccData (4x f32 ): 16 bytes
@@ -145,6 +147,50 @@ impl ImuIntegralMessage {
     }
 }
 
+/// RX -> Failsafe.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RxStatusMessage {
+    /// Has a valid channel frame been received?
+    pub signal_received: bool,
+    /// Timestamp of the most recently received valid channel frame.
+    pub last_rx_timestamp_us: u64,
+    /// Latest `rx_message`.
+    pub rx_message: RxMessage,
+}
+
+impl Default for RxStatusMessage {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RxStatusMessage {
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { signal_received: false, last_rx_timestamp_us: 0, rx_message: RxMessage::new() }
+    }
+}
+
+/// Failsafe -> RX.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FailsafeMessage {
+    pub state: FailsafeState,
+    pub active: bool,
+    pub disarm: bool,
+}
+
+impl Default for FailsafeMessage {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FailsafeMessage {
+    pub const fn new() -> Self {
+        Self { state: FailsafeState::Idle, active: false, disarm: false }
+    }
+}
+
 #[cfg(test)]
 mod test_traits {
     use super::*;
@@ -157,6 +203,8 @@ mod test_traits {
         is_full::<GyroPidMessage>();
         is_full::<SetpointMessage>();
         is_full::<ImuIntegralMessage>();
+        is_full::<RxStatusMessage>();
+        is_full::<FailsafeMessage>();
     }
 }
 

@@ -8,14 +8,20 @@ use {postcard::experimental::max_size::MaxSize, sequential_storage::map::Postcar
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "storage", derive(MaxSize))]
 pub struct FailsafeConfig {
+    /// Throttle command used by the failsafe procedure.
     pub throttle_pwm: u16,
     pub throttle_low_delay_deciseconds: u16,
-    pub recovery_delay_deciseconds: u16, // time of valid rx data needed to allow recovery from failsafe and re-arming
+    /// Time of valid rx data needed to allow recovery from failsafe and re-arming.
+    pub recovery_delay_deciseconds: u16,
+    ///Delay before initiating the configured failsafe procedure.
     pub delay_deciseconds: u8,
-    pub landing_time_seconds: u8, // time allowed in landing phase before disarm
+    // time allowed in landing phase before disarm
+    pub landing_time_seconds: u8,
+    ///`DropIt`, `AutoLanding` or `GpsRescue`.
     pub procedure: FailsafeProcedure,
     pub switch_mode: FailsafeSwitchMode,
-    pub stick_threshold_percent: u8, // _stick deflection percentage to exit GPS Rescue procedure
+    /// Stick deflection percentage to exit GPS Rescue procedure.
+    pub stick_threshold_percent: u8,
 }
 
 #[cfg(feature = "storage")]

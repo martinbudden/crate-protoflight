@@ -9,6 +9,8 @@ pub enum TaskInitError {
     GyroPidWatchCountTooLow,
     ImuIntegralWatchCountTooLow,
     RxWatchCountTooLow,
+    RxStatusWatchCountTooLow,
+    FailsafeControlsWatchCountTooLow,
     SetpointWatchCountTooLow,
     AutopilotWatchCountTooLow,
 
@@ -55,6 +57,8 @@ impl TaskInitError {
             Self::GyroPidWatchCountTooLow => "GyroPidWatchCountTooLow",
             Self::ImuIntegralWatchCountTooLow => "ImuIntegralWatchCountTooLow",
             Self::RxWatchCountTooLow => "RxWatchCountTooLow",
+            Self::RxStatusWatchCountTooLow => "RxStatusWatchCountTooLow",
+            Self::FailsafeControlsWatchCountTooLow => "FailsafeControlsWatchCountTooLow",
             Self::SetpointWatchCountTooLow => "SetpointWatchCountTooLow",
             Self::AutopilotWatchCountTooLow => "AutopilotWatchCountTooLow",
 

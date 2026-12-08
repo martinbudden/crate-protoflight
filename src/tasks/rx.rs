@@ -1,12 +1,18 @@
+#![allow(unused)]
 use embassy_sync::{
     blocking_mutex::raw::CriticalSectionRawMutex,
     pubsub::WaitResult,
     watch::{Receiver, Sender, Watch},
 };
 
-use radio_controllers::{Radio, Rates, RatesConfig, RcModes, RxFrame, RxLinkStatus};
+use embassy_time::{Duration, with_timeout};
+#[cfg(not(feature = "autopilot"))]
+use env_logger::WriteStyle::Auto;
+use radio_controllers::{Radio, Rates, RatesConfig, RcModes, RxChannels, RxFrame, RxLinkStatus};
 use static_cell::StaticCell;
 
+#[cfg(not(feature = "autopilot"))]
+use crate::autopilot;
 use crate::{
     boards::{RadioUartRx, RadioUartTx},
     config::{
@@ -15,8 +21,10 @@ use crate::{
     },
     flight::{RcAdjustments, RxMessage},
     tasks::{
+        FailsafeMessage, FailsafeState, RxStatusMessage,
         errors::TaskInitError,
-        failsafe::{FailsafeSubscriber, failsafe_subscriber},
+        failsafe::{FailsafeMessageReceiver, failsafe_message_receiver},
+        rx,
     },
 };
 
@@ -32,21 +40,40 @@ fn rx_message_sender() -> RxMessageSender {
 }
 
 pub type RxMessageReceiver = Receiver<'static, CriticalSectionRawMutex, RxMessage, RX_WATCH_COUNT>;
-
 pub fn rx_message_receiver() -> Result<RxMessageReceiver, TaskInitError> {
     RX_WATCH.receiver().ok_or(TaskInitError::RxWatchCountTooLow)
+}
+
+const RX_STATUS_WATCH_COUNT: usize = 1;
+static RX_STATUS_WATCH: Watch<CriticalSectionRawMutex, RxStatusMessage, RX_STATUS_WATCH_COUNT> = Watch::new();
+
+type RxStatusMessageSender = Sender<'static, CriticalSectionRawMutex, RxStatusMessage, RX_STATUS_WATCH_COUNT>;
+fn rx_status_message_sender() -> RxStatusMessageSender {
+    RX_STATUS_WATCH.sender()
+}
+
+pub type RxStatusMessageReceiver = Receiver<'static, CriticalSectionRawMutex, RxStatusMessage, RX_STATUS_WATCH_COUNT>;
+pub fn rx_status_message_receiver() -> Result<RxStatusMessageReceiver, TaskInitError> {
+    RX_STATUS_WATCH.receiver().ok_or(TaskInitError::RxStatusWatchCountTooLow)
 }
 
 #[cfg(feature = "autopilot")]
 use super::autopilot::{AutopilotReceiver, autopilot_receiver};
 
+pub enum RxReadResult {
+    Data(usize),
+    Timeout,
+    Error,
+}
 /// Context for the receiver task.
 pub struct RxContext {
     radio: Radio,
     //uart_rx: Option<RadioUartRx>,
     //uart_tx: Option<RadioUartTx>,
     rx_message_sender: RxMessageSender,
-    failsafe_subscriber: FailsafeSubscriber,
+    rx_status_sender: RxStatusMessageSender,
+    failsafe_controls_receiver: FailsafeMessageReceiver,
+    failsafe_controls: Option<FailsafeMessage>,
     config_subscriber: ConfigSubscriber,
     /// To publish in-flight adjustments.
     config_publisher: ConfigPublisher,
@@ -57,6 +84,10 @@ pub struct RxContext {
     rc_adjustments: RcAdjustments,
     buf: [u8; Self::BUF_SIZE],
 
+    // Timestamp of the last valid channel frame.
+    last_rx_timestamp_us: u64,
+    rx_message: RxMessage,
+    channels: RxChannels,
     #[cfg(feature = "autopilot")]
     autopilot_receiver: AutopilotReceiver,
 }
@@ -75,7 +106,9 @@ pub fn init(
     let ctx = RxContext {
         radio,
         rx_message_sender: rx_message_sender(),
-        failsafe_subscriber: failsafe_subscriber()?,
+        rx_status_sender: rx_status_message_sender(),
+        failsafe_controls_receiver: failsafe_message_receiver()?,
+        failsafe_controls: None,
         config_subscriber: config_subscriber()?,
         config_publisher: config_publisher()?,
         fast_config_publisher: fast_config_publisher()?,
@@ -83,7 +116,9 @@ pub fn init(
         rc_modes: RcModes::new().with_mac_arm(),
         rc_adjustments: RcAdjustments::new(),
         buf: [0u8; RxContext::BUF_SIZE],
-
+        last_rx_timestamp_us: 0,
+        rx_message: RxMessage::new(),
+        channels: RxChannels::new(),
         #[cfg(feature = "autopilot")]
         autopilot_receiver: autopilot_receiver()?,
     };
@@ -100,88 +135,98 @@ pub fn init(
 /// If the timeout expires, then failsafe handling is invoked.
 #[embassy_executor::task]
 pub async fn run(ctx: &'static mut RxContext) {
-    let mut frame_count: u32 = 0;
+    let mut loop_count: u32 = 0;
 
     log::info!("          RX: task started");
 
     loop {
-        // Fetch data from UART
-        // TODO: add timeout to read_packet in RX task.
-        match ctx.read_packet().await {
-            Ok(n) => {
-                // Process the buffer byte-by-byte
+        let mut rx_message_updated = false;
+
+        match ctx.read_packet_with_timeout().await {
+            RxReadResult::Data(n) => {
                 for &byte in &ctx.buf[..n] {
-                    // If a frame completes, process it immediately inside the stream
-                    if let Some(rx_frame) = ctx.radio.on_byte_received(byte) {
-                        let rx_message = match rx_frame {
-                            // Update rc_modes from the rx_frame that has just come in from the radio.
-                            RxFrame::ChannelsLinkStatus { mut channels, link_status } => {
-                                if link_status == RxLinkStatus::Failsafe {
-                                    channels.set_channels_to_failsafe_values();
-                                }
-                                ctx.rc_modes.update_activated_modes(&channels);
-                                Some(RxMessage::new_from(
-                                    &channels,
-                                    link_status,
-                                    &ctx.rates,
-                                    &ctx.rc_modes,
-                                    frame_count,
-                                ))
-                            }
-                            //RxFrame::LinkStatisticsTx { rssi_dbm, rssi_percent, link_quality, snr } => {},
-                            //RxFrame::Battery { voltage, current } => todo!(),
-                            //RxFrame::Heartbeat() => todo!(),
-                            //RxFrame::Unknown { frame_type } => todo!(),
-                            _ => None,
-                        };
+                    if let Some(rx_frame) = ctx.radio.on_byte_received(byte)
+                        && let RxFrame::ChannelsLinkStatus { mut channels, link_status } = rx_frame
+                    {
+                        ctx.channels = channels;
 
-                        if let Some(WaitResult::Message(failsafe_message)) = ctx.failsafe_subscriber.try_next_message()
-                        {
-                            // TODO: implement failsafe handling here. For now, we just log it.
-                            log::warn!("RX: Failsafe message received: {failsafe_message:?}");
-                            _ = failsafe_message;
+                        if link_status == RxLinkStatus::Failsafe {
+                            ctx.channels.set_channels_to_failsafe_values();
                         }
+                        ctx.rc_modes.update_activated_modes(&ctx.channels);
 
-                        if let Some(WaitResult::Message(ConfigItem::Rates(rates_config))) =
-                            ctx.config_subscriber.try_next_message()
-                        {
-                            ctx.rates.set(rates_config);
-                        }
+                        ctx.rx_message =
+                            RxMessage::new_from(&ctx.channels, link_status, &ctx.rates, &ctx.rc_modes, loop_count);
+                        rx_message_updated = true;
 
-                        // Note: Ensure this .await does not introduce excessive latency to the UART parser loop
-                        ctx.rc_adjustments.process_adjustments(&ctx.config_publisher, &ctx.fast_config_publisher).await;
-
-                        // Send the rx message to the gyro_pid task.
-                        #[allow(unused_mut)]
-                        if let Some(mut rx_message) = rx_message {
-                            #[cfg(feature = "autopilot")]
-                            if let Some(autopilot_message) = ctx.autopilot_receiver.try_changed() {
-                                use radio_controllers::RcMode;
-                                if ctx.rc_modes.is_mode_active(RcMode::AltitudeHold) {
-                                    rx_message.rc_controls.throttle_stick =
-                                        autopilot_message.rc_controls.throttle_stick;
-                                } else if ctx.rc_modes.is_mode_active(RcMode::PositionHold)
-                                    || ctx.rc_modes.is_mode_active(RcMode::GpsRescue)
-                                    || ctx.rc_modes.is_mode_active(RcMode::Autopilot)
-                                {
-                                    rx_message.rc_controls = autopilot_message.rc_controls;
-                                }
-                            }
-
-                            ctx.rx_message_sender.send(rx_message);
-                        }
-
-                        if frame_count.is_multiple_of(10) {
-                            log::info!("              RX:      frame {frame_count}");
-                        }
-                        frame_count = frame_count.wrapping_add(1);
+                        // Publish radio status for the failsafe task.
+                        let timestamp_us = embassy_time::Instant::now().as_micros();
+                        ctx.rx_status_sender.send(RxStatusMessage {
+                            signal_received: true,
+                            last_rx_timestamp_us: timestamp_us,
+                            rx_message: ctx.rx_message,
+                        });
                     }
                 }
             }
-            Err(()) => {
+
+            RxReadResult::Timeout => {
+                // No packet arrived during this interval.
+                // Failsafe processing happens below.
+            }
+
+            RxReadResult::Error => {
                 log::warn!("RX: UART read error");
+                // Avoid repeatedly polling a failed UART.
+                embassy_time::Timer::after(embassy_time::Duration::from_millis(10)).await;
             }
         }
+
+        #[cfg(feature = "autopilot")]
+        let autopilot_message = ctx.autopilot_receiver.try_changed();
+        #[cfg(not(feature = "autopilot"))]
+        let autopilot_message = None;
+
+        if let Some(failsafe_controls_message) = ctx.failsafe_controls_receiver.try_changed() {
+            #[allow(clippy::match_same_arms)]
+            match failsafe_controls_message.state {
+                FailsafeState::Landing => {
+                    ctx.channels.set_channels_to_failsafe_values();
+                    ctx.rc_modes.update_activated_modes(&ctx.channels);
+                }
+                FailsafeState::Landed => {
+                    ctx.channels.set_channels_to_failsafe_values();
+                    ctx.rc_modes.update_activated_modes(&ctx.channels);
+                    // TODO: disarm the motors.
+                }
+                FailsafeState::GpsRescue => {
+                    if let Some(autopilot_message) = autopilot_message {
+                        ctx.rx_message.rc_controls = autopilot_message.rc_controls;
+                    }
+                }
+                FailsafeState::Disarmed => {
+                    ctx.channels.set_channels_to_failsafe_values();
+                    ctx.rc_modes.update_activated_modes(&ctx.channels);
+                    // TODO: disarm the motors.
+                }
+                _ => {}
+            }
+            let link_status = ctx.rx_message.rc_controls.link_status;
+            ctx.rx_message = RxMessage::new_from(&ctx.channels, link_status, &ctx.rates, &ctx.rc_modes, loop_count);
+            // Publish the selected controls to GYRO_PID.
+            ctx.rx_message_sender.send(ctx.rx_message);
+        } else if rx_message_updated {
+            ctx.rx_message_sender.send(ctx.rx_message);
+        }
+
+        if let Some(WaitResult::Message(ConfigItem::Rates(rates_config))) = ctx.config_subscriber.try_next_message() {
+            ctx.rates.set(rates_config);
+        }
+
+        // Note: Ensure this .await does not introduce excessive latency to the UART parser loop
+        ctx.rc_adjustments.process_adjustments(&ctx.config_publisher, &ctx.fast_config_publisher).await;
+
+        loop_count = loop_count.wrapping_add(1);
     }
 }
 
@@ -212,12 +257,59 @@ impl RxContext {
         }
         #[cfg(feature = "host")]
         {
-            embassy_time::Timer::after_millis(10).await;
+            const RX_TIMEOUT_MS: u64 = 10;
+            embassy_time::Timer::after_millis(RX_TIMEOUT_MS).await;
             Ok(0) // No UART on host, so just return 0 bytes read
         }
     }
 }
 
+impl RxContext {
+    pub async fn read_packet_with_timeout(&mut self) -> RxReadResult {
+        const RX_TIMEOUT: Duration = Duration::from_millis(10);
+
+        match with_timeout(RX_TIMEOUT, self.read_packet()).await {
+            Ok(Ok(n)) => RxReadResult::Data(n),
+            Ok(Err(())) => RxReadResult::Error,
+            Err(_) => RxReadResult::Timeout,
+        }
+    }
+}
+impl RxContext {
+    fn select_control_source(
+        rx_message: RxMessage,
+        failsafe_controls_message: Option<FailsafeMessage>,
+        autopilot_message: Option<RxMessage>,
+        rc_modes: RcModes,
+    ) -> RxMessage {
+        let mut rx_message = rx_message;
+        if let Some(autopilot_message) = autopilot_message {
+            use radio_controllers::RcMode;
+            if rc_modes.is_mode_active(RcMode::AltitudeHold) {
+                rx_message.rc_controls.throttle_stick = autopilot_message.rc_controls.throttle_stick;
+            } else if rc_modes.is_mode_active(RcMode::PositionHold)
+                || rc_modes.is_mode_active(RcMode::GpsRescue)
+                || rc_modes.is_mode_active(RcMode::Autopilot)
+            {
+                rx_message.rc_controls = autopilot_message.rc_controls;
+            }
+        }
+        let Some(failsafe_controls_message) = failsafe_controls_message else {
+            return rx_message;
+        };
+        rx_message
+
+        /*match failsafe_controls_message.state {
+            FailsafeState::Idle | FailsafeState::RxLossRecovered => rx_message,
+
+            FailsafeState::RxLossMonitoring
+            | FailsafeState::Landing
+            | FailsafeState::Landed
+            | FailsafeState::GpsRescue
+            | FailsafeState::Disarmed => rx_message,
+        }*/
+    }
+}
 /*// Crucial: This trait enables the partial-read streaming behavior
 // that returns a usize count of whatever bytes are currently waiting.
 #[cfg(feature = "rp235xa")]

@@ -48,6 +48,8 @@ Protoflight uses them in the following way:
 | `IMU_INTEGRAL_SIGNAL`          | `Signal` | `ImuIntegralMessage`   | 1               | gyro/pid        | autopilot                     |
 | `KALMAN_ACC_BIAS_SIGNAL`       | `Signal` | `KalmanAccBiasMessage` | 1               | autopilot       | gyro/pid                      |
 | `RX_WATCH`                     | `Watch`  | `RxMessage`            | 2               | rx              | gyro/pid, autopilot           |
+| `RX_STATUS_WATCH`              | `Watch`  | `RxStatusMessage`      | 1               | rx              | failsafe                      |
+| `FAILSAFE_WATCH`               | `Watch`  | `FailsafeMessage`      | 1               | failsafe        | rx                            |
 | `gyro/pid_WATCH`               | `Watch`  | `GyroPidMessage`       | 3               | gyro/pid        | blackbox, osd, autopilot      |
 | `SETPOINT_WATCH`               | `Watch`  | `SetpointMessage`      | 3               | gyro/pid        | blackbox, osd                 |
 | `AUTOPILOT_WATCH`              | `Watch`  | `RxMessage`            | 1               | autopilot       | rx                            |
@@ -60,3 +62,10 @@ Protoflight uses them in the following way:
 | `FAILSAFE_PUB_SUB_CHANNEL`     | `PubSub` | `FailsafeMessage`      | 3               | failsafe        | rx, autopilot                 |
 
 `FastConfigItem` and `ConfigItem` are normally sent by the `msp` task, but can also be sent by the `rx` task for in-flight adjustments.
+
+## Failsafe
+
+1. RX task publishes radio link status and the timestamp of the last valid frame.
+2. Failsafe task monitors radio status, runs `FailsafeHandler`, and publishes failsafe state and any required failsafe RC controls.
+3. RX task consumes the failsafe output and decides whether to publish normal radio controls or failsafe-generated controls.
+4. `GYRO_PID` task is completely unaware of failsafe. It simply receives RC controls.
