@@ -123,7 +123,7 @@ pub fn init(_volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriter
     log::info!("BLACKBOX: Running on host environment. Target file: blackbox_log.bbl");
 
     // Open or create the hardcoded file on your local machine
-    let file = match OpenOptions::new().read(true).create(true).append(true).open("blackbox_log.bbl") {
+    let file = match OpenOptions::new().write(true).create(true).truncate(true).open("blackbox_log.bbl") {
         Ok(f) => f,
         Err(e) => {
             log::error!("BLACKBOX HOST ERR: Failed to open/create 'blackbox_log.bbl': {e:?}");
@@ -162,7 +162,7 @@ pub async fn run(ctx: &'static mut BlackboxWriterContext) {
                 );
                 yield_now().await;
                 if loop_count.is_multiple_of(10) {
-                    log::info!(" BLACKBOXw:loop {loop_count},{0}", block.len);
+                    log::info!(" BLACKBOX WRITER:loop {loop_count},{0}", block.len);
                 }
             }
             BlackboxWriteItem::Flush => {
@@ -170,7 +170,6 @@ pub async fn run(ctx: &'static mut BlackboxWriterContext) {
                 flush_sector_buffer(&mut ctx.sector_buffer, ctx.sector_idx, &mut ctx.file);
                 ctx.sector_idx = 0;
                 yield_now().await;
-                log::info!(" BLACKBOXf:loop {loop_count}");
                 break;
             }
         }
@@ -220,9 +219,10 @@ fn flush_sector_buffer(
 ) {
     #[cfg(feature = "host")]
     use std::io::Write as _;
+
+    log::info!(" BLACKBOX WRITER:flush {sector_idx}");
     if sector_idx != 0 {
-        sector_buffer[sector_idx..].fill(0);
-        _ = file.write(sector_buffer);
+        _ = file.write(&sector_buffer[..sector_idx]);
     }
     _ = file.flush();
 }

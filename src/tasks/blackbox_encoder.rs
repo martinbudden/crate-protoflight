@@ -114,6 +114,12 @@ impl BlackboxWriteBlock {
         }
         ret
     }
+
+    #[inline]
+    pub async fn flush() {
+        log::info!("BLACKBOX: flushing queue");
+        BLACKBOX_WRITE_QUEUE.send(BlackboxWriteItem::Flush).await;
+    }
 }
 
 pub enum BlackboxWriteItem {
@@ -246,6 +252,7 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
         //log::info!("BLACKBOX:  hdr {loop_count},{len}");
         loop_count = loop_count.wrapping_add(1);
     }
+    BlackboxWriteBlock::flush().await;
     log::info!("    BLACKBOX: header written {loop_count}");
     ctx.blackbox.set_state(LoggerState::Running);
 
@@ -262,6 +269,7 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
             ctx.setpoint_message = setpoint_message;
             let mut slow_data = slow_data_from(ctx.setpoint_message);
             if setpoint_message.rc_modes.test(RcMode::ARM) {
+                log::info!("    BLACKBOX: armed");
                 slow_data.set_blackbox_active(true);
             }
             ctx.blackbox.set_slow_data(slow_data);
@@ -305,11 +313,13 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
 
         //log::info!("    BLACKBOX: state {}", ctx.blackbox.state().discriminant());
         let len = ctx.blackbox.update(&mut SliceEncoder::new(&mut ctx.buffer), time_us, force_i_frame);
-        //log::info!("    BLACKBOX: len {len}");
 
         // Force the blackbox logger to write an I Frame (keyframe) the next time around if there was an overflow.
-        force_i_frame =
-            BlackboxWriteBlock::send_data_to_blackbox_writer_task(&ctx.buffer[..len], &mut ctx.overflow_counter);
+        if len > 0 {
+            log::info!("    BLACKBOX: len {len}");
+            force_i_frame =
+                BlackboxWriteBlock::send_data_to_blackbox_writer_task(&ctx.buffer[..len], &mut ctx.overflow_counter);
+        }
 
         if ctx.blackbox.is_active() && loop_count.is_multiple_of(10) {
             log::info!("BLACKBOXe:loop {loop_count},{len},{0}", ctx.overflow_counter);
