@@ -161,6 +161,7 @@ pub async fn run(ctx: &'static mut RxContext) {
                         && let RxFrame::ChannelsLinkStatus { channels, link_status } = rx_frame
                     {
                         ctx.channels = channels;
+                        //log::info!("RX: channels: {:?}", &channels[..5]); 
 
                         if link_status == RxLinkStatus::Failsafe {
                             ctx.channels.set_channels_to_failsafe_values();
@@ -202,7 +203,7 @@ pub async fn run(ctx: &'static mut RxContext) {
         if let Some(failsafe_controls_message) = ctx.failsafe_message_receiver.try_changed() {
             #[allow(clippy::match_same_arms)]
             match failsafe_controls_message.state {
-                FailsafeState::Landing => {
+                FailsafeState::Landing { .. } => {
                     log::info!("RX: FS:Landing");
                     ctx.channels.set_channels_to_failsafe_values();
                     ctx.rc_modes.update_activated_modes(&ctx.channels);
@@ -213,7 +214,7 @@ pub async fn run(ctx: &'static mut RxContext) {
                     ctx.rc_modes.update_activated_modes(&ctx.channels);
                     // TODO: disarm the motors.
                 }
-                FailsafeState::GpsRescue => {
+                FailsafeState::GpsRescue { .. } => {
                     log::info!("RX: FS:GpsRescue");
                     if let Some(autopilot_message) = autopilot_message {
                         ctx.rx_message.rc_controls = autopilot_message.rc_controls;
@@ -277,8 +278,16 @@ impl RxContext {
         #[cfg(feature = "host")]
         {
             const RX_TIMEOUT_MS: u64 = 10;
+            const PACKET_SIZE: usize = 26;
+            use radio_controllers::CrsfDecoder;
+
+            // AETR
+            let channels = [1500, 1500, 1000, 1500, 1750, 1890, 512, 1024, 1500, 992, 1234, 45, 2047, 0, 777, 1520];
+            let crsf_packet:[u8;PACKET_SIZE] = CrsfDecoder::create_crsf_packet(channels);
+            self.buf[..PACKET_SIZE].copy_from_slice(&crsf_packet);
+
             embassy_time::Timer::after_millis(RX_TIMEOUT_MS).await;
-            Ok(0) // No UART on host, so just return 0 bytes read
+            Ok(PACKET_SIZE)
         }
     }
 }

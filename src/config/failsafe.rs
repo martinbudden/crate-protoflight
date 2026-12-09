@@ -79,6 +79,7 @@ impl FailsafeProcedure {
     }
 }
 
+/// Allows users to test they have setup failsafe correctly using switches on their transmitter.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -122,7 +123,6 @@ mod test_traits {
 
     #[test]
     fn normal_types() {
-        is_full_eq::<FailsafeSwitchMode>();
         is_full_eq::<FailsafeProcedure>();
         is_full::<FailsafeConfig>();
         #[cfg(feature = "serde")]
@@ -148,7 +148,6 @@ mod tests {
         assert_eq!(failsafe.delay_deciseconds, 15);
         assert_eq!(failsafe.landing_time_seconds, 60);
         assert_eq!(failsafe.procedure, FailsafeProcedure::DropIt);
-        assert_eq!(failsafe.switch_mode, FailsafeSwitchMode::Stage1);
         assert_eq!(failsafe.stick_threshold_percent, 30);
     }
 }
