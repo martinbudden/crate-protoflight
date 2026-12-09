@@ -61,8 +61,10 @@ pub enum RxReadResult {
 /// Context for the receiver task.
 pub struct RxContext {
     radio: Radio,
-    //uart_rx: Option<RadioUartRx>,
-    //uart_tx: Option<RadioUartTx>,
+    #[allow(unused)]
+    uart_rx: RadioUartRx,
+    #[allow(unused)]
+    uart_tx: RadioUartTx,
     rx_message_sender: RxMessageSender,
     rx_status_message_sender: RxStatusMessageSender,
     failsafe_message_receiver: FailsafeMessageReceiver,
@@ -89,14 +91,33 @@ impl RxContext {
 }
 
 pub fn init(
-    _uart_rx: Option<RadioUartRx>,
-    _uart_tx: Option<RadioUartTx>,
+    uart_rx: Option<RadioUartRx>,
+    uart_tx: Option<RadioUartTx>,
     rx_config: RxConfig,
     rates: RatesConfig,
 ) -> Result<&'static mut RxContext, TaskInitError> {
     let radio = Radio::new(rx_config.serial_rx_provider);
+    #[cfg(feature = "host")]
+    let (uart_rx, uart_tx) = {
+        _ = uart_rx;
+        _ = uart_tx;
+        ((), ())
+    };
+    #[cfg(not(feature = "host"))]
+    let Some(uart_rx) = uart_rx else {
+        log::error!("RX: UART RX not provided");
+        return Err(TaskInitError::RxInitFailed);
+    };
+    #[cfg(not(feature = "host"))]
+    let Some(uart_tx) = uart_tx else {
+        log::error!("RX: UART TX not provided");
+        return Err(TaskInitError::RxInitFailed);
+    };
+
     let ctx = RxContext {
         radio,
+        uart_rx,
+        uart_tx,
         rx_message_sender: rx_message_sender(),
         rx_status_message_sender: rx_status_message_sender(),
         failsafe_message_receiver: failsafe_message_receiver()?,
@@ -182,25 +203,32 @@ pub async fn run(ctx: &'static mut RxContext) {
             #[allow(clippy::match_same_arms)]
             match failsafe_controls_message.state {
                 FailsafeState::Landing => {
+                    log::info!("RX: FS:Landing");
                     ctx.channels.set_channels_to_failsafe_values();
                     ctx.rc_modes.update_activated_modes(&ctx.channels);
                 }
                 FailsafeState::Landed => {
+                    log::info!("RX: FS:Landed");
                     ctx.channels.set_channels_to_failsafe_values();
                     ctx.rc_modes.update_activated_modes(&ctx.channels);
                     // TODO: disarm the motors.
                 }
                 FailsafeState::GpsRescue => {
+                    log::info!("RX: FS:GpsRescue");
                     if let Some(autopilot_message) = autopilot_message {
                         ctx.rx_message.rc_controls = autopilot_message.rc_controls;
                     }
                 }
                 FailsafeState::Disarmed => {
+                    //log::info!("RX: FS:Disarmed");
                     ctx.channels.set_channels_to_failsafe_values();
+                    //ctx.channels.set_channel(RxChannel::Aux1, RxChannel::HIGH);
                     ctx.rc_modes.update_activated_modes(&ctx.channels);
                     // TODO: disarm the motors.
                 }
-                _ => {}
+                _ => {
+                    log::info!("RX: FS:{:?}", failsafe_controls_message.state);
+                }
             }
             let link_status = ctx.rx_message.rc_controls.link_status;
             ctx.rx_message = RxMessage::new_from(&ctx.channels, link_status, &ctx.rates, &ctx.rc_modes, loop_count);

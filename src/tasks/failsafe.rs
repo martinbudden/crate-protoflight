@@ -312,8 +312,6 @@ mod test_traits {
 
 #[cfg(test)]
 mod tests {
-    use crate::tasks::failsafe;
-
     use super::*;
 
     fn test_config(procedure: FailsafeProcedure, switch_mode: FailsafeSwitchMode) -> FailsafeConfig {
