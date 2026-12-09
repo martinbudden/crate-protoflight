@@ -131,7 +131,7 @@ pub fn init() -> Result<&'static mut AutopilotContext, TaskInitError> {
 #[allow(unused)]
 #[embassy_executor::task]
 pub async fn run(ctx: &'static mut AutopilotContext) {
-    log::info!("   AUTOPILOT: task started");
+    log::info!("       AUTOPILOT: task started");
     let mut loop_count: u32 = 0;
 
     // wait for the first imu integral signal from the gyro_pid task, and set the previous time from it.

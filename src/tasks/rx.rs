@@ -82,6 +82,7 @@ pub struct RxContext {
     _last_rx_timestamp_us: u64,
     rx_message: RxMessage,
     channels: RxChannels,
+    loop_count: u32,
     #[cfg(feature = "autopilot")]
     autopilot_receiver: AutopilotReceiver,
 }
@@ -131,6 +132,7 @@ pub fn init(
         _last_rx_timestamp_us: 0,
         rx_message: RxMessage::new(),
         channels: RxChannels::new(),
+        loop_count: 0,
         #[cfg(feature = "autopilot")]
         autopilot_receiver: autopilot_receiver()?,
     };
@@ -147,9 +149,7 @@ pub fn init(
 /// If the timeout expires, then failsafe handling is invoked.
 #[embassy_executor::task]
 pub async fn run(ctx: &'static mut RxContext) {
-    let mut loop_count: u32 = 0;
-
-    log::info!("          RX: task started");
+    log::info!("              RX: task started");
 
     loop {
         let mut rx_message_updated = false;
@@ -161,7 +161,7 @@ pub async fn run(ctx: &'static mut RxContext) {
                         && let RxFrame::ChannelsLinkStatus { channels, link_status } = rx_frame
                     {
                         ctx.channels = channels;
-                        //log::info!("RX: channels: {:?}", &channels[..5]); 
+                        //log::info!("RX: channels: {:?}", &channels[..5]);
 
                         if link_status == RxLinkStatus::Failsafe {
                             ctx.channels.set_channels_to_failsafe_values();
@@ -169,7 +169,7 @@ pub async fn run(ctx: &'static mut RxContext) {
                         ctx.rc_modes.update_activated_modes(&ctx.channels);
 
                         ctx.rx_message =
-                            RxMessage::new_from(&ctx.channels, link_status, &ctx.rates, &ctx.rc_modes, loop_count);
+                            RxMessage::new_from(&ctx.channels, link_status, &ctx.rates, &ctx.rc_modes, ctx.loop_count);
                         rx_message_updated = true;
 
                         // Publish radio status for the failsafe task.
@@ -232,7 +232,7 @@ pub async fn run(ctx: &'static mut RxContext) {
                 }
             }
             let link_status = ctx.rx_message.rc_controls.link_status;
-            ctx.rx_message = RxMessage::new_from(&ctx.channels, link_status, &ctx.rates, &ctx.rc_modes, loop_count);
+            ctx.rx_message = RxMessage::new_from(&ctx.channels, link_status, &ctx.rates, &ctx.rc_modes, ctx.loop_count);
             // Publish the selected controls to GYRO_PID.
             ctx.rx_message_sender.send(ctx.rx_message);
         } else if rx_message_updated {
@@ -246,7 +246,10 @@ pub async fn run(ctx: &'static mut RxContext) {
         // Note: Ensure this .await does not introduce excessive latency to the UART parser loop
         ctx.rc_adjustments.process_adjustments(&ctx.config_publisher, &ctx.fast_config_publisher).await;
 
-        loop_count = loop_count.wrapping_add(1);
+        ctx.loop_count = ctx.loop_count.wrapping_add(1);
+        if ctx.loop_count.is_multiple_of(100) {
+            log::info!("              RX:loop {0}", ctx.loop_count);
+        }
     }
 }
 
@@ -282,8 +285,9 @@ impl RxContext {
             use radio_controllers::CrsfDecoder;
 
             // AETR
-            let channels = [1500, 1500, 1000, 1500, 1750, 1890, 512, 1024, 1500, 992, 1234, 45, 2047, 0, 777, 1520];
-            let crsf_packet:[u8;PACKET_SIZE] = CrsfDecoder::create_crsf_packet(channels);
+            let aux1 = if self.loop_count < 100 { 1750 } else { 1000 };
+            let channels = [1500, 1500, 1000, 1500, aux1, 1890, 512, 1024, 1500, 992, 1234, 45, 2047, 0, 777, 1520];
+            let crsf_packet: [u8; PACKET_SIZE] = CrsfDecoder::create_crsf_packet(channels);
             self.buf[..PACKET_SIZE].copy_from_slice(&crsf_packet);
 
             embassy_time::Timer::after_millis(RX_TIMEOUT_MS).await;

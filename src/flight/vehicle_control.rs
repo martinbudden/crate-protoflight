@@ -14,5 +14,5 @@ pub trait VehicleControl {
         delta_t: f32,
         controls: RcControls,
         rc_modes: BitSet64,
-    ) -> (Vector4f32, bool);
+    ) -> Vector4f32;
 }

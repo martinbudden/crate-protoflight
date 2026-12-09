@@ -61,7 +61,7 @@ pub fn init(config: &FailsafeConfig) -> Result<&'static mut FailsafeContext, Tas
 pub async fn run(ctx: &'static mut FailsafeContext) {
     const TASK_FREQUENCY_HZ: u64 = 100;
 
-    log::info!("    FAILSAFE: task started");
+    log::info!("        FAILSAFE: task started");
 
     let mut ticker = embassy_time::Ticker::every(embassy_time::Duration::from_hz(TASK_FREQUENCY_HZ));
     let mut tick_count = 0u32;
@@ -102,7 +102,7 @@ pub async fn run(ctx: &'static mut FailsafeContext) {
         }
 
         if tick_count.is_multiple_of(100) {
-            log::debug!("FAILSAFE: state {0:?}, healthy {rx_healthy}", ctx.failsafe_state);
+            log::debug!("        FAILSAFE: state {0:?}, healthy {rx_healthy}", ctx.failsafe_state);
         }
     }
 }

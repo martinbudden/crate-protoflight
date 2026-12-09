@@ -95,7 +95,7 @@ pub async fn run(ctx: &'static mut OsdContext) {
 
     let mut orientation = UnitQuaternionf32::default();
 
-    log::info!("         OSD: task started");
+    log::info!("             OSD: task started");
     loop {
         // Wait for the next 50Hz tick.
         ticker.next().await;

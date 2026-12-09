@@ -144,13 +144,13 @@ pub fn init(_volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriter
 
 #[embassy_executor::task]
 pub async fn run(ctx: &'static mut BlackboxWriterContext) {
-    log::info!("BLACKBOX WRITER: task started. Log file is armed.");
+    log::info!(" BLACKBOX WRITER: task started. Log file is armed.");
 
     let mut loop_count: u32 = 0;
-    log::info!("BLACKBOX WRITER: wait.");
+    log::info!(" BLACKBOX WRITER: wait.");
     loop {
         let received = BLACKBOX_WRITE_QUEUE.receive().await;
-        log::info!("BLACKBOX WRITER: received item.");
+        //log::info!("BLACKBOX WRITER: received item.");
         match received {
             BlackboxWriteItem::Data(block) => {
                 #[cfg(any(feature = "host", feature = "sdcard"))]
@@ -160,9 +160,14 @@ pub async fn run(ctx: &'static mut BlackboxWriterContext) {
                     &block.data[..block.len],
                     &mut ctx.file,
                 );
+                #[cfg(feature = "host")]
+                {
+                    use std::io::Write as _;
+                    _ = ctx.file.flush();
+                }
                 yield_now().await;
-                if loop_count.is_multiple_of(10) {
-                    log::info!(" BLACKBOX WRITER:loop {loop_count},{0}", block.len);
+                if loop_count.is_multiple_of(100) {
+                    log::info!(" BLACKBOX WRITER:write {loop_count},{0}", block.len);
                 }
             }
             BlackboxWriteItem::Flush => {
@@ -170,7 +175,9 @@ pub async fn run(ctx: &'static mut BlackboxWriterContext) {
                 flush_sector_buffer(&mut ctx.sector_buffer, ctx.sector_idx, &mut ctx.file);
                 ctx.sector_idx = 0;
                 yield_now().await;
-                break;
+                if loop_count.is_multiple_of(100) {
+                    log::info!(" BLACKBOX WRITER:flush {loop_count}");
+                }
             }
         }
         loop_count = loop_count.wrapping_add(1);

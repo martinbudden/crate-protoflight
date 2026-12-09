@@ -130,7 +130,7 @@ pub fn init(
 /// and then updates the `GyroPidMessage` and sends it, so it can be picked up the the Blackbox and the OSD.
 #[embassy_executor::task]
 pub async fn run(ctx: &'static mut GyroPidContext<BoardImu>) {
-    log::info!("    GYRO_PID: task started");
+    log::info!("        GYRO_PID: task started");
 
     // Initialize IMU to use radians/s for gyro units and m/s^2 for acc units.
     let sample_rates =
@@ -175,7 +175,7 @@ pub async fn run(ctx: &'static mut GyroPidContext<BoardImu>) {
             // We really shouldn't get here, so consider this sort of failsafe handling.
             log::error!("GYRO_PID iteration failed: {err:?}");
         }
-        if loop_count.is_multiple_of(1_000) {
+        if loop_count.is_multiple_of(10_000) {
             log::info!("        GYRO_PID: loop {loop_count}");
         }
         loop_count = loop_count.wrapping_add(1);
@@ -231,7 +231,9 @@ async fn gyro_pid_loop_iteration(ctx: &mut GyroPidContext<BoardImu>) -> Result<(
     // ****
 
     // If there are new control values from the radio then use them, otherwise keep using the old control values.
+    let mut setpoints_updated = false;
     if let Some(rx_message) = ctx.rx_receiver.try_changed() {
+        setpoints_updated = true;
         ctx.rc_controls = rx_message.rc_controls;
         ctx.rc_modes = rx_message.rc_modes;
     }
@@ -241,7 +243,7 @@ async fn gyro_pid_loop_iteration(ctx: &mut GyroPidContext<BoardImu>) -> Result<(
     // and then updates the PIDs using `gyro_rps` and `orientation`.
     // `setpoints_updated` is set if the setpoints have been updated because of a new radio_control_message,
     // or if the flight controller has updated the setpoints because of crash or spin recovery.
-    let (motor_commands, setpoints_updated) =
+    let motor_commands =
         ctx.flight_controller.calculate_motor_commands(gyro_rps, orientation, dt, ctx.rc_controls, ctx.rc_modes);
 
     // Convert the motor commands calculated by the flight controller into a motor mixer message and send that message.
@@ -307,6 +309,7 @@ async fn gyro_pid_loop_iteration(ctx: &mut GyroPidContext<BoardImu>) -> Result<(
                     rx_signal_received: true,
                     rx_flight_channel_is_valid: true,
                 };
+                //log::info!("        GYRO_PID armed:{}",setpoint_message.rc_modes.test(radio_controllers::RcMode::ARM));
                 ctx.setpoint_sender.send(setpoint_message);
             }
         }

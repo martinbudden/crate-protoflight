@@ -247,8 +247,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 [[package]]
 name = "blackbox-logger"
 version = "0.1.14"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65becc0ea71afdc9eb3a039e71a92595bf426b322afc26dbf0eb6a83e85f949c"
+source = "git+https://github.com/martinbudden/crate-blackbox-logger#94af154f09dda4af10dc0ce800eb16b76b41d9b8"
 dependencies = [
  "postcard",
  "sequential-storage",

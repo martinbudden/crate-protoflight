@@ -167,13 +167,6 @@ pub struct FlightController {
     dmax_setpoint_gain: f32,
 }
 
-impl FlightController {
-    pub const FD_ROLL: usize = 0;
-    pub const FD_PITCH: usize = 1;
-    //const FD_YAW: usize = 2;
-    //const RPY_AXIS_COUNT: usize = 3;
-}
-
 impl Default for FlightController {
     fn default() -> Self {
         Self::new()
@@ -181,6 +174,11 @@ impl Default for FlightController {
 }
 
 impl FlightController {
+    pub const FD_ROLL: usize = 0;
+    pub const FD_PITCH: usize = 1;
+    //const FD_YAW: usize = 2;
+    //const RPY_AXIS_COUNT: usize = 3;
+
     pub fn new() -> Self {
         Self {
             vehicle_controller: VehicleController::new(),
@@ -227,6 +225,24 @@ impl FlightController {
 }
 
 impl FlightController {
+    #[inline]
+    #[must_use]
+    pub fn crash_detected(&self) -> bool {
+        self.crash_detected
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn yaw_spin_recovery(&self) -> bool {
+        self.yaw_spin_recovery
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn crash_flip_mode_active(&self) -> bool {
+        self.crash_flip_mode_active
+    }
+
     #[allow(unused)]
     pub fn set_iterm_relax_config(&mut self, config: ItermRelaxConfig, delta_t: f32) {
         self.use_iterm_relax = config.relax;
@@ -266,18 +282,15 @@ impl VehicleControl for FlightController {
         delta_t: f32,
         controls: RcControls,
         rc_modes: BitSet64,
-    ) -> (Vector4f32, bool) {
-        let mut setpoints_updated: bool = false;
-
+    ) -> Vector4f32 {
         if controls.tick_count > self.controls_tick_count {
             // we have a new set of values from the receiver, so update the setpoints.
             self.controls_tick_count = controls.tick_count;
             self.update_setpoints(controls, rc_modes);
-            setpoints_updated = true;
             if controls.link_status != RxLinkStatus::Ok
-                || self.crash_detected
-                || self.yaw_spin_recovery
-                || self.crash_flip_mode_active
+                || self.crash_detected()
+                || self.yaw_spin_recovery()
+                || self.crash_flip_mode_active()
             {
                 self.clear_dynamic_pid_adjustments();
             } else {
@@ -285,14 +298,12 @@ impl VehicleControl for FlightController {
             }
         }
 
-        if self.crash_flip_mode_active {
-            setpoints_updated = true;
-            return (self.apply_crash_flip_to_motors(gyro_rps, delta_t), setpoints_updated);
+        if self.crash_flip_mode_active() {
+            return self.apply_crash_flip_to_motors(gyro_rps, delta_t);
         }
 
-        if self.yaw_spin_recovery {
-            setpoints_updated = true;
-            return (self.recover_from_yaw_spin(gyro_rps, delta_t), setpoints_updated);
+        if self.yaw_spin_recovery() {
+            return self.recover_from_yaw_spin(gyro_rps, delta_t);
         }
 
         if self.use_angle_mode {
@@ -358,7 +369,7 @@ impl VehicleControl for FlightController {
         // Filter the motor commands.
         // This smooths the output, but also accumulates the output in the filter,
         // so the values influence the output even when `output_to_motors` is not called.
-        (motor_commands.filter_using(&mut self.motor_commands_filter), setpoints_updated)
+        motor_commands.filter_using(&mut self.motor_commands_filter)
     }
 }
 
