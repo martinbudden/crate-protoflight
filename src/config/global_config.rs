@@ -301,6 +301,7 @@ mod tests {
     }
     #[test]
     fn global_config_new() {
-        let _config = GlobalConfig::new();
+        let config = GlobalConfig::new();
+        assert_eq!(config.rates, RatesConfig::new());
     }
 }

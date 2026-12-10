@@ -104,6 +104,7 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
     let gyro_pid_ctx = tasks::gyro_pid::init(
         board.imu,
         config.imu_filter_bank,
+        8000,
         #[cfg(feature = "rpm_filters")] config.rpm_notch_filter_bank,
         #[cfg(feature = "rpm_filters")] 0.001,
     );

@@ -339,10 +339,12 @@ pub fn main_data_from(
     rssi: u16,
 ) -> BlackboxMainData {
     const TO_I16: f32 = 32_757.0;
+    const K: f32 = 1000.0;
 
-    // let motor_commands = gyro_pid_msg.motor_commands * 2.0;
     let setpoints = setpoint_message.setpoints;
-    let k = 1000.0f32;
+    //log::info!("BLACKBOX setpoints: {setpoints:?}");
+
+    let rx_controls_pwm = setpoint_message.rx_controls_pwm;
 
     #[allow(clippy::cast_possible_truncation)]
     BlackboxMainData {
@@ -352,21 +354,20 @@ pub fn main_data_from(
         battery_voltage,
         range_raw,
         rssi,
-        // TODO: add scaling to below
+        // TODO: add scaling to Blackbox PIDs below
         pid_p: gyro_pid_msg.pid_errors_p.map(|x| x as i32),
         pid_i: gyro_pid_msg.pid_errors_i.map(|x| x as i32),
         pid_d: [gyro_pid_msg.pid_errors_d[0] as i32, gyro_pid_msg.pid_errors_d[1] as i32, 0],
         pid_s: setpoint_message.pid_errors_s.map(|x| x as i32),
         pid_k: setpoint_message.pid_errors_k.map(|x| x as i32),
 
-        rc_commands: setpoint_message.rc_commands,
+        rc_commands: [rx_controls_pwm.roll, rx_controls_pwm.pitch, rx_controls_pwm.yaw, rx_controls_pwm.throttle],
 
-        // TODO: need to scale these
         setpoints: [
-            (k * setpoints[0]) as i16,
-            (k * setpoints[1]) as i16,
-            (k * setpoints[2]) as i16,
-            (k * setpoints[3]) as i16,
+            (setpoints[0] * K) as i16,
+            (setpoints[1] * K) as i16,
+            (setpoints[2] * K) as i16,
+            (setpoints[3] * K) as i16,
         ],
         gyro: (gyro_pid_msg.gyro_rps.to_degrees()).into(),
         gyro_unfiltered: (gyro_pid_msg.gyro_rps_unfiltered.to_degrees()).into(),
@@ -388,7 +389,12 @@ pub fn main_data_from(
             ]
         },
 
-        motor: [1100i16; BlackboxMainData::MAX_SUPPORTED_MOTOR_COUNT],
+        motor: [
+            (gyro_pid_msg.motor_commands.x * K) as i16,
+            (gyro_pid_msg.motor_commands.y * K) as i16,
+            (gyro_pid_msg.motor_commands.z * K) as i16,
+            (gyro_pid_msg.motor_commands.t * K) as i16,
+        ],
         #[cfg(feature = "dshot_telemetry")]
         erpm_d2: setpoint_message.motor_rpm_d2,
 

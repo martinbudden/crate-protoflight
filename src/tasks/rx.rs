@@ -5,7 +5,7 @@ use embassy_sync::{
 };
 
 use embassy_time::{Duration, with_timeout};
-use radio_controllers::{Radio, Rates, RatesConfig, RcModes, RxChannels, RxFrame, RxLinkStatus};
+use radio_controllers::{Radio, Rates, RatesConfig, RcModes, RxChannels, RxControlsPwm, RxFrame, RxLinkStatus};
 use static_cell::StaticCell;
 
 #[cfg(feature = "autopilot")]
@@ -80,6 +80,7 @@ pub struct RxContext {
 
     // Timestamp of the last valid channel frame.
     _last_rx_timestamp_us: u64,
+    failsafe_state: FailsafeState,
     rx_message: RxMessage,
     channels: RxChannels,
     loop_count: u32,
@@ -130,6 +131,7 @@ pub fn init(
         rc_adjustments: RcAdjustments::new(),
         buf: [0u8; RxContext::BUF_SIZE],
         _last_rx_timestamp_us: 0,
+        failsafe_state: FailsafeState::Idle,
         rx_message: RxMessage::new(),
         channels: RxChannels::new(),
         loop_count: 0,
@@ -160,6 +162,7 @@ pub async fn run(ctx: &'static mut RxContext) {
                     if let Some(rx_frame) = ctx.radio.on_byte_received(byte)
                         && let RxFrame::ChannelsLinkStatus { channels, link_status } = rx_frame
                     {
+                        rx_message_updated = true;
                         ctx.channels = channels;
                         //log::info!("RX: channels: {:?}", &channels[..5]);
 
@@ -168,16 +171,25 @@ pub async fn run(ctx: &'static mut RxContext) {
                         }
                         ctx.rc_modes.update_activated_modes(&ctx.channels);
 
-                        ctx.rx_message =
-                            RxMessage::new_from(&ctx.channels, link_status, &ctx.rates, &ctx.rc_modes, ctx.loop_count);
-                        rx_message_updated = true;
+                        let rx_controls_pwm = RxControlsPwm::from(ctx.channels);
+                        ctx.rx_message = RxMessage::new_from(
+                            rx_controls_pwm,
+                            link_status,
+                            ctx.failsafe_state,
+                            &ctx.rates,
+                            &ctx.rc_modes,
+                            ctx.loop_count,
+                        );
+                        //ctx.rx_message.log_rc_controls();
 
                         // Publish radio status for the failsafe task.
-                        let timestamp_us = embassy_time::Instant::now().as_micros();
                         ctx.rx_status_message_sender.send(RxStatusMessage {
                             signal_received: true,
-                            last_rx_timestamp_us: timestamp_us,
-                            rx_message: ctx.rx_message,
+                            last_rx_timestamp_us: embassy_time::Instant::now().as_micros(),
+                            rc_modes: ctx.rx_message.rc_modes,
+                            rx_controls_pwm: ctx.rx_message.rc_controls.rx_controls_pwm,
+                            link_status: ctx.rx_message.rc_controls.link_status,
+                            rssi: ctx.rx_message.rc_controls.rssi,
                         });
                     }
                 }
@@ -195,60 +207,64 @@ pub async fn run(ctx: &'static mut RxContext) {
             }
         }
 
-        #[cfg(feature = "autopilot")]
-        let autopilot_message = ctx.autopilot_receiver.try_changed();
-        #[cfg(not(feature = "autopilot"))]
-        let autopilot_message = Option::<RxMessage>::None;
-
-        if let Some(failsafe_controls_message) = ctx.failsafe_message_receiver.try_changed() {
-            #[allow(clippy::match_same_arms)]
-            match failsafe_controls_message.state {
-                FailsafeState::Landing { .. } => {
-                    log::info!("RX: FS:Landing");
-                    ctx.channels.set_channels_to_failsafe_values();
-                    ctx.rc_modes.update_activated_modes(&ctx.channels);
-                }
-                FailsafeState::Landed => {
-                    log::info!("RX: FS:Landed");
-                    ctx.channels.set_channels_to_failsafe_values();
-                    ctx.rc_modes.update_activated_modes(&ctx.channels);
-                    // TODO: disarm the motors.
-                }
-                FailsafeState::GpsRescue { .. } => {
-                    log::info!("RX: FS:GpsRescue");
-                    if let Some(autopilot_message) = autopilot_message {
-                        ctx.rx_message.rc_controls = autopilot_message.rc_controls;
-                    }
-                }
-                FailsafeState::Disarmed => {
-                    //log::info!("RX: FS:Disarmed");
-                    ctx.channels.set_channels_to_failsafe_values();
-                    //ctx.channels.set_channel(RxChannel::Aux1, RxChannel::HIGH);
-                    ctx.rc_modes.update_activated_modes(&ctx.channels);
-                    // TODO: disarm the motors.
-                }
-                _ => {
-                    log::info!("RX: FS:{:?}", failsafe_controls_message.state);
-                }
-            }
-            let link_status = ctx.rx_message.rc_controls.link_status;
-            ctx.rx_message = RxMessage::new_from(&ctx.channels, link_status, &ctx.rates, &ctx.rc_modes, ctx.loop_count);
-            // Publish the selected controls to GYRO_PID.
+        if let Some(failsafe_message) = ctx.failsafe_message_receiver.try_changed() {
+            ctx.handle_failsafe_message(&failsafe_message);
             ctx.rx_message_sender.send(ctx.rx_message);
         } else if rx_message_updated {
             ctx.rx_message_sender.send(ctx.rx_message);
         }
 
+        // Check if we have had an in-flight rates adjustment.
         if let Some(WaitResult::Message(ConfigItem::Rates(rates_config))) = ctx.config_subscriber.try_next_message() {
             ctx.rates.set(rates_config);
         }
 
         // Note: Ensure this .await does not introduce excessive latency to the UART parser loop
+        // Check for in-flight adjustments
         ctx.rc_adjustments.process_adjustments(&ctx.config_publisher, &ctx.fast_config_publisher).await;
 
         ctx.loop_count = ctx.loop_count.wrapping_add(1);
         if ctx.loop_count.is_multiple_of(100) {
             log::info!("              RX:loop {0}", ctx.loop_count);
+        }
+    }
+}
+
+impl RxContext {
+    fn handle_failsafe_message(&mut self, failsafe_message: &FailsafeMessage) {
+        self.failsafe_state = failsafe_message.state;
+        self.rx_message.rc_controls.failsafe_state = self.failsafe_state.discriminant();
+        match failsafe_message.state {
+            FailsafeState::Landing { .. } => {
+                log::info!("RX: FS:Landing");
+                self.channels.set_channels_to_failsafe_values();
+                self.rc_modes.update_activated_modes(&self.channels);
+            }
+            FailsafeState::Landed => {
+                log::info!("RX: FS:Landed");
+                self.channels.set_channels_to_failsafe_values();
+                self.rc_modes.update_activated_modes(&self.channels);
+                // TODO: disarm the motors.
+            }
+            FailsafeState::GpsRescue { .. } => {
+                log::info!("RX: FS:GpsRescue");
+                #[cfg(feature = "autopilot")]
+                let autopilot_message = self.autopilot_receiver.try_changed();
+                #[cfg(not(feature = "autopilot"))]
+                let autopilot_message = Option::<RxMessage>::None;
+                if let Some(autopilot_message) = autopilot_message {
+                    self.rx_message.rc_controls = autopilot_message.rc_controls;
+                }
+            }
+            FailsafeState::Disarmed => {
+                log::info!("RX: FS:Disarmed");
+                self.channels.set_channels_to_failsafe_values();
+                self.rc_modes.update_activated_modes(&self.channels);
+                // TODO: disarm the motors.
+            }
+            _ => {
+                log::info!("RX: FS:{:?}", failsafe_message.state);
+            }
         }
     }
 }

@@ -1,9 +1,10 @@
 use num_traits::ConstOne;
+use radio_controllers::{RxControlsPwm, RxLinkStatus};
 use sensor_fusion::ImuIntegral;
 use simple_bitset::BitSet64;
 use vqm::{UnitQuaternionf32, Vector3f32, Vector4f32};
 
-use crate::{flight::RxMessage, tasks::FailsafeState};
+use crate::tasks::FailsafeState;
 /*
 Current Estimates for GyroPidMessage:
 AccData (4x f32 ): 16 bytes
@@ -15,8 +16,17 @@ Setpoints (3x f32): 12 bytes
 PID Errors (3x f32): 12 bytes
  */
 
+// Checks to ensure we don't inadvertently change and message sizes.
+// We'd like to keep all these messages smaller than 128 bytes if possible.
+
 const _: () = assert!(core::mem::size_of::<GyroPidMessage>() == 112);
 const _: () = assert!(core::mem::size_of::<ImuIntegralMessage>() == 116);
+#[cfg(all(feature = "dshot_telemetry", not(feature = "servos"), not(feature = "eight_motors")))]
+const _: () = assert!(core::mem::size_of::<SetpointMessage>() == 80);
+#[cfg(all(feature = "dshot_telemetry", feature = "servos", not(feature = "eight_motors")))]
+const _: () = assert!(core::mem::size_of::<SetpointMessage>() == 96);
+const _: () = assert!(core::mem::size_of::<RxStatusMessage>() == 32);
+const _: () = assert!(core::mem::size_of::<FailsafeMessage>() == 24);
 
 /// Blackbox telemetry data, updated at approximately 1kHz.
 /// Limit this to 128 bytes.
@@ -70,9 +80,10 @@ pub struct SetpointMessage {
     pub setpoints: [f32; Self::SETPOINT_COUNT],
     pub pid_errors_s: [f32; Self::RPY_AXIS_COUNT],
     pub pid_errors_k: [f32; Self::RPY_AXIS_COUNT],
-    pub rc_commands: [u16; Self::RC_COMMAND_COUNT],
+    pub rx_controls_pwm: RxControlsPwm,
+    /// Motor RPM divided by 2.
     #[cfg(feature = "dshot_telemetry")]
-    pub motor_rpm_d2: [i16; Self::MAX_SUPPORTED_MOTOR_COUNT], // motor rpm divided by 2
+    pub motor_rpm_d2: [i16; Self::MAX_SUPPORTED_MOTOR_COUNT],
     #[cfg(feature = "servos")]
     pub servos: [i16; Self::MAX_SUPPORTED_SERVO_COUNT],
     pub time_us: u64,
@@ -111,7 +122,7 @@ impl SetpointMessage {
             setpoints: [0.0; Self::SETPOINT_COUNT],
             pid_errors_s: [0.0; Self::RPY_AXIS_COUNT],
             pid_errors_k: [0.0; Self::RPY_AXIS_COUNT],
-            rc_commands: [1500, 1500, 1500, 1000],
+            rx_controls_pwm: RxControlsPwm::new(),
             #[cfg(feature = "dshot_telemetry")]
             motor_rpm_d2: [0i16; Self::MAX_SUPPORTED_MOTOR_COUNT],
             #[cfg(feature = "servos")]
@@ -154,8 +165,10 @@ pub struct RxStatusMessage {
     pub signal_received: bool,
     /// Timestamp of the most recently received valid channel frame.
     pub last_rx_timestamp_us: u64,
-    /// Latest `rx_message`.
-    pub rx_message: RxMessage,
+    pub rc_modes: BitSet64,
+    pub rx_controls_pwm: RxControlsPwm,
+    pub link_status: RxLinkStatus,
+    pub rssi: u8,
 }
 
 impl Default for RxStatusMessage {
@@ -167,7 +180,14 @@ impl Default for RxStatusMessage {
 impl RxStatusMessage {
     #[must_use]
     pub const fn new() -> Self {
-        Self { signal_received: false, last_rx_timestamp_us: 0, rx_message: RxMessage::new() }
+        Self {
+            signal_received: false,
+            last_rx_timestamp_us: 0,
+            rc_modes: BitSet64::new(),
+            rx_controls_pwm: RxControlsPwm::new(),
+            link_status: RxLinkStatus::Ok,
+            rssi: 0,
+        }
     }
 }
 
@@ -175,8 +195,6 @@ impl RxStatusMessage {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FailsafeMessage {
     pub state: FailsafeState,
-    pub active: bool,
-    pub disarm: bool,
 }
 
 impl Default for FailsafeMessage {
@@ -187,7 +205,7 @@ impl Default for FailsafeMessage {
 
 impl FailsafeMessage {
     pub const fn new() -> Self {
-        Self { state: FailsafeState::Idle, active: false, disarm: false }
+        Self { state: FailsafeState::Idle }
     }
 }
 

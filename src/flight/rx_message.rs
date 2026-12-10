@@ -1,9 +1,9 @@
 use num_traits::ConstOne;
-use radio_controllers::RxChannels;
-#[allow(unused)]
-use radio_controllers::{Rates, RcModes, RcSticks, RxFrame, RxLinkStatus};
+use radio_controllers::{Rates, RcModes, RcSticks, RxControlsPwm, RxLinkStatus};
 use simple_bitset::BitSet64;
 use vqm::UnitQuaternionf32;
+
+use crate::tasks::FailsafeState;
 
 /// Message for communicating a radio control command between tasks.<br><br>
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,9 +17,10 @@ pub struct RcControls {
     pub roll_stick_degrees: f32,
     pub pitch_stick_degrees: f32,
     pub target_attitude: UnitQuaternionf32,
-    pub controls_pwm: [u16; 4],
+    pub rx_controls_pwm: RxControlsPwm,
     pub link_status: RxLinkStatus,
     pub rssi: u8,
+    pub failsafe_state: u8,
 }
 const _: () = assert!(core::mem::size_of::<RcControls>() == 56);
 
@@ -40,9 +41,10 @@ impl RcControls {
             roll_stick_degrees: 0.0,
             pitch_stick_degrees: 0.0,
             target_attitude: UnitQuaternionf32::ONE,
-            controls_pwm: [0u16; 4],
+            rx_controls_pwm: RxControlsPwm::new(),
             link_status: RxLinkStatus::Ok,
             rssi: 0,
+            failsafe_state: 0,
         }
     }
 }
@@ -69,17 +71,18 @@ impl RxMessage {
 }
 
 impl RxMessage {
-    /// Create a `RadioControlMessage` from an `RxFrame`, applying rates and including `RcModes`.
+    /// Create a `RadioControlMessage` data from an `RxFrame`, applying rates and including `RcModes`.
     pub fn new_from(
-        rx_channels: &RxChannels,
+        rx_controls_pwm: RxControlsPwm,
         rx_link_status: RxLinkStatus,
+        failsafe_state: FailsafeState,
         rates: &Rates,
         rc_modes: &RcModes,
         tick_count: u32,
     ) -> RxMessage {
         // get the stick values from the rx_frame.
-        // TODO: fix this RcSticks dereference.
-        let sticks = RcSticks::from(*rx_channels);
+        // RcSticks are scaled to the range [-1.0, 1.0] for roll, pitch, yaw, [0.0, 1.0] for throttle.
+        let sticks = RcSticks::from(rx_controls_pwm);
 
         // apply rates to the stick values.
         let roll_stick_dps = rates.apply(Rates::ROLL, sticks.roll);
@@ -95,7 +98,6 @@ impl RxMessage {
         // Get the rc_modes (eg altitude hold, gps home) (used by the autopilot),
         // and the stabilization mode (eg STABILIZATION_MODE_RATE) (used by the flight controller).
 
-        let controls_pwm = [rx_channels[0], rx_channels[1], rx_channels[2], rx_channels[3]];
         let link_status = rx_link_status;
         RxMessage {
             rc_modes: rc_modes.active_modes,
@@ -109,12 +111,24 @@ impl RxMessage {
                 roll_stick_degrees,
                 pitch_stick_degrees,
                 target_attitude,
-                controls_pwm,
+                rx_controls_pwm,
 
                 link_status,
                 rssi: 0,
+                failsafe_state: failsafe_state.discriminant(),
             },
         }
+    }
+}
+
+impl RxMessage {
+    #[allow(unused)]
+    pub fn log_rc_controls(&self) {
+        let rc_controls = self.rc_controls;
+        log::info!("RX roll: {}", rc_controls.roll_stick_dps);
+        log::info!("RX pitch: {}", rc_controls.pitch_stick_dps);
+        log::info!("RX yaw: {}", rc_controls.yaw_stick_dps);
+        log::info!("RX throttle: {}", rc_controls.throttle_stick);
     }
 }
 

@@ -247,7 +247,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 [[package]]
 name = "blackbox-logger"
 version = "0.1.14"
-source = "git+https://github.com/martinbudden/crate-blackbox-logger#94af154f09dda4af10dc0ce800eb16b76b41d9b8"
+source = "git+https://github.com/martinbudden/crate-blackbox-logger#59f69995cf06e29202e1ae60e4ad4fd79e17512f"
 dependencies = [
  "postcard",
  "sequential-storage",
@@ -2719,7 +2719,7 @@ dependencies = [
 [[package]]
 name = "radio-controllers"
 version = "0.1.9"
-source = "git+https://github.com/martinbudden/crate-radio-controllers#bfb501dff5ed3891e90b6327774686f19d984a10"
+source = "git+https://github.com/martinbudden/crate-radio-controllers#45eccb937aedb92f298176105a973f1d8787619f"
 dependencies = [
  "postcard",
  "sequential-storage",
@@ -3141,9 +3141,9 @@ dependencies = [
 
 [[package]]
 name = "siphasher"
-version = "1.0.4"
+version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "slab"

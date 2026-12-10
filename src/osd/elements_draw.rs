@@ -235,9 +235,8 @@ impl OsdElements {
             PidProfileName => osd_element.draw_pid_profile_name(),
             ProfileName => osd_element.draw_profile_name(),
             RssiDbmValue => osd_element.draw_rssi_dmb_value(),
-            RcChannels => {
-                osd_element.draw_rc_channels(draw_context.rx_message.rc_controls.controls_pwm, osd_config.rc_channels)
-            }
+            RcChannels => osd_element
+                .draw_rc_channels(draw_context.rx_message.rc_controls.rx_controls_pwm.into(), osd_config.rc_channels),
 
             #[cfg(feature = "gps")]
             Efficiency => osd_element.draw_efficiency(),

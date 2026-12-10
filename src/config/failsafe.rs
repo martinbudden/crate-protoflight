@@ -13,7 +13,7 @@ pub struct FailsafeConfig {
     pub throttle_low_delay_deciseconds: u16,
     /// Time of valid rx data needed to allow recovery from failsafe and re-arming.
     pub recovery_delay_deciseconds: u16,
-    ///Delay before initiating the configured failsafe procedure.
+    /// Delay before initiating the configured failsafe procedure.
     pub delay_deciseconds: u8,
     // time allowed in landing phase before disarm
     pub landing_time_seconds: u8,

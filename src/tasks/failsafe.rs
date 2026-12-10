@@ -2,10 +2,11 @@ use embassy_sync::{
     blocking_mutex::raw::CriticalSectionRawMutex,
     watch::{Receiver, Sender, Watch},
 };
+use radio_controllers::{RcMode, RxChannel, RxControlsPwm};
 use static_cell::StaticCell;
 
 use crate::{
-    config::{FailsafeConfig, FailsafeProcedure},
+    config::{FailsafeConfig, FailsafeProcedure, FailsafeSwitchMode},
     tasks::{
         FailsafeMessage, RxStatusMessage,
         errors::TaskInitError,
@@ -39,6 +40,7 @@ pub struct FailsafeContext {
 
     last_rx_timestamp_us: u64,
     rx_signal_received: bool,
+    stick_threshold: u16,
 }
 
 pub fn init(config: &FailsafeConfig) -> Result<&'static mut FailsafeContext, TaskInitError> {
@@ -52,6 +54,7 @@ pub fn init(config: &FailsafeConfig) -> Result<&'static mut FailsafeContext, Tas
 
         last_rx_timestamp_us: 0,
         rx_signal_received: false,
+        stick_threshold: u16::from(config.stick_threshold_percent) * (RxChannel::RANGE / 100),
     };
     Ok(FAILSAFE_CTX.init(ctx))
 }
@@ -59,7 +62,7 @@ pub fn init(config: &FailsafeConfig) -> Result<&'static mut FailsafeContext, Tas
 /// Failsafe Task.
 #[embassy_executor::task]
 pub async fn run(ctx: &'static mut FailsafeContext) {
-    const TASK_FREQUENCY_HZ: u64 = 100;
+    const TASK_FREQUENCY_HZ: u64 = 50;
 
     log::info!("        FAILSAFE: task started");
 
@@ -79,32 +82,38 @@ pub async fn run(ctx: &'static mut FailsafeContext) {
 
         let timenow_us = embassy_time::Instant::now().as_micros();
 
+        // Check is the user is simulating failsafe (for testing) via a RcMode switch.
+        let simulated_failsafe = ctx.rx_status_message.rc_modes.test(RcMode::FAILSAFE);
         // Determine whether the radio signal is still healthy.
         let rx_healthy = ctx.rx_signal_received
-            && ctx.rx_status_message.rx_message.rc_controls.link_status == radio_controllers::RxLinkStatus::Ok
-            && timenow_us.saturating_sub(ctx.last_rx_timestamp_us) <= 100_000;
+            && !simulated_failsafe
+            && ctx.rx_status_message.link_status == radio_controllers::RxLinkStatus::Ok
+            && timenow_us.saturating_sub(ctx.last_rx_timestamp_us) <= ctx.failsafe_settings.delay_us;
 
-        // TODO: Pilot override will be implemented using the configured stick threshold once the GPS Rescue controls are integrated.
-        let pilot_override = false;
+        let pilot_override = if rx_healthy {
+            stick_threshold_exceeded(ctx.rx_status_message.rx_controls_pwm, ctx.stick_threshold)
+        } else {
+            false
+        };
+
         ctx.failsafe_state.update(timenow_us, rx_healthy, pilot_override, &ctx.failsafe_settings);
-        let disarm = matches!(ctx.failsafe_state.discriminant(), FailsafeState::LANDED | FailsafeState::DISARMED);
 
-        let failsafe_active = matches!(
-            ctx.failsafe_state.discriminant(),
-            FailsafeState::LANDING | FailsafeState::LANDED | FailsafeState::GPS_RESCUE | FailsafeState::DISARMED
-        );
-
-        if failsafe_active {
+        if ctx.failsafe_state.is_active() {
             //log::warn!("FAILSAFE: state {failsafe_state:?}, healthy {rx_healthy}");
-            let failsafe_message = FailsafeMessage { state: ctx.failsafe_state, active: failsafe_active, disarm };
-
-            ctx.failsafe_message_sender.send(failsafe_message);
+            ctx.failsafe_message_sender.send(FailsafeMessage { state: ctx.failsafe_state });
         }
 
         if tick_count.is_multiple_of(100) {
-            log::debug!("        FAILSAFE: state {0:?}, healthy {rx_healthy}", ctx.failsafe_state);
+            log::debug!(
+                "        FAILSAFE: state {0:?}, healthy: {rx_healthy}, override: {pilot_override}",
+                ctx.failsafe_state
+            );
         }
     }
+}
+
+fn stick_threshold_exceeded(rx_controls_pwm: RxControlsPwm, stick_threshold: u16) -> bool {
+    rx_controls_pwm.throttle - RxChannel::LOW > stick_threshold
 }
 
 /// Failsafe behavior
@@ -128,6 +137,9 @@ pub async fn run(ctx: &'static mut FailsafeContext) {
 /// Are handled outside the failsafe system.
 ///
 /// `RxLossRecovered` is a transient state that allows the surrounding logic to make any actions required when RX loss is recovered.
+///
+/// For user testing failsafe can be simulated using the mode `RcMode::FAILSAFE`, in this case the behavior when failsafe is activated
+/// is determined by `FailsafeSwitchMode`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum FailsafeState {
     #[default]
@@ -135,8 +147,8 @@ pub enum FailsafeState {
     RxLossMonitoring {
         // The time when the radio signal was first lost.
         loss_started_at_us: u64,
-        recovery_started_at_us: Option<u64>,
     },
+    /// Transient state to allow framework to make adjustments when signal loss is recovered.
     RxLossRecovered,
     Landing {
         landing_started_at_us: u64,
@@ -172,6 +184,12 @@ impl FailsafeState {
             Self::Disarmed => Self::DISARMED,
         }
     }
+    /// Returns true if failsafe is in an active state.
+    #[allow(unused)]
+    #[must_use]
+    pub fn is_active(&self) -> bool {
+        !matches!(self, Self::Idle | Self::RxLossMonitoring { .. } | Self::RxLossRecovered)
+    }
 }
 
 impl FailsafeState {
@@ -193,27 +211,20 @@ impl FailsafeState {
             Self::Idle | Self::RxLossRecovered => {
                 if rx_healthy {
                     Self::Idle
+                } else if failsafe_settings.delay_us == 0 {
+                    Self::activate_failsafe(timenow_us, failsafe_settings)
                 } else {
-                    Self::begin_rx_loss(timenow_us, failsafe_settings)
+                    Self::RxLossMonitoring { loss_started_at_us: timenow_us }
                 }
             }
 
-            Self::RxLossMonitoring { loss_started_at_us, recovery_started_at_us } => {
+            Self::RxLossMonitoring { loss_started_at_us } => {
                 if rx_healthy {
-                    let (recovery_started_at_us, recovery_complete) = Self::recovery_complete(
-                        recovery_started_at_us,
-                        timenow_us,
-                        failsafe_settings.recovery_delay_us,
-                    );
-                    if recovery_complete {
-                        Self::RxLossRecovered
-                    } else {
-                        Self::RxLossMonitoring { loss_started_at_us, recovery_started_at_us }
-                    }
+                    Self::RxLossRecovered
                 } else if timenow_us.saturating_sub(loss_started_at_us) >= failsafe_settings.delay_us {
                     Self::activate_failsafe(timenow_us, failsafe_settings)
                 } else {
-                    Self::RxLossMonitoring { loss_started_at_us, recovery_started_at_us: None }
+                    Self::RxLossMonitoring { loss_started_at_us }
                 }
             }
 
@@ -254,51 +265,49 @@ impl FailsafeState {
                     Self::GpsRescue { recovery_started_at_us: None }
                 }
             }
+
             Self::Landed => {
-                // Terminal state. Explicit reset/reinitialization is required.
+                // Terminal state. Explicit reset/reinitialization by framework is required.
                 Self::Landed
             }
 
             Self::Disarmed => {
-                // Terminal state. Explicit reset/reinitialization is required.
+                // Terminal state. Explicit reset/reinitialization by framework is required.
                 Self::Disarmed
             }
         };
     }
 
-    fn begin_rx_loss(timenow_us: u64, failsafe_settings: &FailsafeSettings) -> Self {
-        if failsafe_settings.delay_us == 0 {
-            Self::activate_failsafe(timenow_us, failsafe_settings)
-        } else {
-            Self::RxLossMonitoring { loss_started_at_us: timenow_us, recovery_started_at_us: None }
-        }
-    }
     /// Activate the configured failsafe procedure.
     fn activate_failsafe(timenow_us: u64, failsafe_settings: &FailsafeSettings) -> Self {
-        match failsafe_settings.procedure {
-            FailsafeProcedure::DropIt => Self::Disarmed,
-            FailsafeProcedure::AutoLanding => {
-                let landing_started_at_us = timenow_us;
-                Self::Landing { landing_started_at_us, recovery_started_at_us: None }
+        if failsafe_settings.switch_mode == FailsafeSwitchMode::Kill {
+            Self::Disarmed
+        } else {
+            match failsafe_settings.procedure {
+                FailsafeProcedure::DropIt => Self::Disarmed,
+                FailsafeProcedure::AutoLanding => {
+                    Self::Landing { landing_started_at_us: timenow_us, recovery_started_at_us: None }
+                }
+                FailsafeProcedure::GpsRescue => Self::GpsRescue { recovery_started_at_us: None },
             }
-            FailsafeProcedure::GpsRescue => Self::GpsRescue { recovery_started_at_us: None },
         }
     }
+
     fn recovery_complete(
         recovery_started_at_us: Option<u64>,
         timenow_us: u64,
         recovery_delay_us: u64,
     ) -> (Option<u64>, bool) {
         let recovery_started_at_us = recovery_started_at_us.unwrap_or(timenow_us);
-
         let complete = timenow_us.saturating_sub(recovery_started_at_us) >= recovery_delay_us;
-
         (Some(recovery_started_at_us), complete)
     }
 }
 
 pub struct FailsafeSettings {
     procedure: FailsafeProcedure,
+    /// How failsafe behaves when simulated using a switch.
+    switch_mode: FailsafeSwitchMode,
     delay_us: u64,
     recovery_delay_us: u64,
     landing_time_us: u64,
@@ -308,6 +317,7 @@ impl FailsafeSettings {
     pub fn new(config: &FailsafeConfig) -> Self {
         Self {
             procedure: config.procedure,
+            switch_mode: config.switch_mode,
 
             delay_us: u64::from(config.delay_deciseconds) * 100_000,
             recovery_delay_us: u64::from(config.recovery_delay_deciseconds) * 100_000,
@@ -362,8 +372,7 @@ mod tests {
         let config = test_config(FailsafeProcedure::DropIt);
         let mut handler = FailsafeSettings::new(&config);
 
-        let mut failsafe_state =
-            FailsafeState::RxLossMonitoring { loss_started_at_us: 0, recovery_started_at_us: None };
+        let mut failsafe_state = FailsafeState::RxLossMonitoring { loss_started_at_us: 0 };
         failsafe_state.update(0, false, false, &mut handler);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_MONITORING);
     }
@@ -373,13 +382,11 @@ mod tests {
         let config = test_config(FailsafeProcedure::DropIt);
         let mut handler = FailsafeSettings::new(&config);
 
-        let mut failsafe_state =
-            FailsafeState::RxLossMonitoring { loss_started_at_us: 0, recovery_started_at_us: None };
+        let mut failsafe_state = FailsafeState::RxLossMonitoring { loss_started_at_us: 0 };
         failsafe_state.update(0, false, false, &mut handler);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_MONITORING);
 
-        let mut failsafe_state =
-            FailsafeState::RxLossMonitoring { loss_started_at_us: 0, recovery_started_at_us: None };
+        let mut failsafe_state = FailsafeState::RxLossMonitoring { loss_started_at_us: 0 };
         failsafe_state.update(1_000_000, false, false, &mut handler);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::DISARMED);
     }
@@ -392,9 +399,9 @@ mod tests {
 
         failsafe_state.update(0, false, false, &mut handler);
 
-        // Radio returns, but recovery delay has not elapsed.
+        // Radio returns.
         failsafe_state.update(500_000, true, false, &mut handler);
-        assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_MONITORING);
+        assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_RECOVERED);
 
         // Radio disappears again. Recovery timer must reset.
         failsafe_state.update(600_000, false, false, &mut handler);
@@ -402,18 +409,9 @@ mod tests {
 
         // Radio returns again.
         failsafe_state.update(700_000, true, false, &mut handler);
-        assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_MONITORING);
-
-        // Recovery delay is 200 ms (199,999 us elapsed).
-        failsafe_state.update(899_999, true, false, &mut handler);
-        assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_MONITORING);
-
-        // Recovery delay has now elapsed.
-        failsafe_state.update(900_000, true, false, &mut handler);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_RECOVERED);
 
-        // Recovery complete.
-        failsafe_state.update(900_001, true, false, &mut handler);
+        failsafe_state.update(700_001, true, false, &mut handler);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::IDLE);
     }
 
@@ -450,10 +448,10 @@ mod tests {
         failsafe_state.update(1_200_000, true, false, &mut handler);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::GPS_RESCUE);
 
-        failsafe_state.update(1_300_000, true, true, &mut handler);
+        failsafe_state.update(1_400_000, true, true, &mut handler);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_RECOVERED);
 
-        failsafe_state.update(1_300_001, true, false, &mut handler);
+        failsafe_state.update(1_400_001, true, false, &mut handler);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::IDLE);
     }
 

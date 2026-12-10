@@ -85,6 +85,7 @@ pub struct GyroPidContext<I: ImuDevice> {
     rc_modes: BitSet64,
     gyro_pid_send_count: u32,
     gyro_pid_denominator: u32,
+    imu_data_rate_hz: u32,
     #[cfg(feature = "autopilot")]
     imu_integrator: ImuIntegrator,
 }
@@ -92,6 +93,7 @@ pub struct GyroPidContext<I: ImuDevice> {
 pub fn init(
     imu: BoardImu,
     imu_filter_bank_config: ImuFilterBankConfig,
+    target_output_data_rate: u32,
     #[cfg(feature = "rpm_filters")] rpm_notch_filter_bank_config: motor_mixers::RpmNotchFilterBankConfig,
     #[cfg(feature = "rpm_filters")] looptime_seconds: f32,
 ) -> Result<&'static mut GyroPidContext<BoardImu>, TaskInitError> {
@@ -118,6 +120,7 @@ pub fn init(
         rc_modes: BitSet64::new(),
         gyro_pid_send_count: 0,
         gyro_pid_denominator: 10,
+        imu_data_rate_hz: target_output_data_rate,
         #[cfg(feature = "autopilot")]
         imu_integrator: ImuIntegrator::new(),
     };
@@ -133,12 +136,15 @@ pub async fn run(ctx: &'static mut GyroPidContext<BoardImu>) {
     log::info!("        GYRO_PID: task started");
 
     // Initialize IMU to use radians/s for gyro units and m/s^2 for acc units.
-    let sample_rates =
-        ctx.imu.init(8000, GyroSensitivity::Max, GyroUnits::Rps, AccSensitivity::Max, AccUnits::Mps2).await;
+    let sample_rates = ctx
+        .imu
+        .init(ctx.imu_data_rate_hz, GyroSensitivity::Max, GyroUnits::Rps, AccSensitivity::Max, AccUnits::Mps2)
+        .await;
     let (gyro_rate_hz, _acc_rate_hz) = match sample_rates {
         Ok((gyro_rate_hz, acc_rate_hz)) => (gyro_rate_hz, acc_rate_hz),
         Err(_err) => (1000, 1000),
     };
+    ctx.imu_data_rate_hz = gyro_rate_hz;
 
     #[cfg(feature = "autopilot")]
     {
@@ -297,7 +303,7 @@ async fn gyro_pid_loop_iteration(ctx: &mut GyroPidContext<BoardImu>) -> Result<(
                     ],
                     pid_errors_s,
                     pid_errors_k,
-                    rc_commands: ctx.rc_controls.controls_pwm,
+                    rx_controls_pwm: ctx.rc_controls.rx_controls_pwm,
 
                     #[cfg(feature = "dshot_telemetry")]
                     motor_rpm_d2: [0i16; SetpointMessage::MAX_SUPPORTED_MOTOR_COUNT],
@@ -305,7 +311,7 @@ async fn gyro_pid_loop_iteration(ctx: &mut GyroPidContext<BoardImu>) -> Result<(
                     servos: [0i16; SetpointMessage::MAX_SUPPORTED_SERVO_COUNT],
 
                     gps_state_flags: 0,
-                    failsafe_phase: 0,
+                    failsafe_phase: ctx.rc_controls.failsafe_state,
                     rx_signal_received: true,
                     rx_flight_channel_is_valid: true,
                 };
