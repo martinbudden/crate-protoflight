@@ -93,8 +93,9 @@ impl BlackboxWriteBlock {
         block
     }
 
+    /// Returns true if there has been an overflow.
     #[inline]
-    pub fn send_data_to_blackbox_writer_task(data: &[u8], overflow_counter: &mut u32) -> bool {
+    pub fn send_data_to_blackbox_writer_task(data: &[u8]) -> bool {
         //log::info!("BLACKBOX: sending data{:?}", data.len());
         let mut ret = false;
         //let _overflow_counter_in = *overflow_counter;
@@ -108,7 +109,6 @@ impl BlackboxWriteBlock {
             // Instead the chunk is just dropped.
             if let Err(_overflow) = BLACKBOX_WRITE_QUEUE.try_send(block_item) {
                 ret = true;
-                *overflow_counter = overflow_counter.wrapping_add(1);
                 log::error!("BLACKBOX: FIFO queue full! Dropped a logging chunk.");
             }
         }
@@ -247,8 +247,11 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
     ctx.blackbox.start(0);
     while ctx.blackbox.state() != LoggerState::HeaderWritten {
         let time_us = Instant::now().as_micros();
-        let len = ctx.blackbox.update(&mut SliceEncoder::new(&mut ctx.buffer), time_us, false);
-        _ = BlackboxWriteBlock::send_data_to_blackbox_writer_task(&ctx.buffer[..len], &mut ctx.overflow_counter);
+        let len = ctx.blackbox.update(&mut SliceEncoder::new(&mut ctx.buffer), time_us);
+        let overflow = BlackboxWriteBlock::send_data_to_blackbox_writer_task(&ctx.buffer[..len]);
+        if overflow {
+            ctx.overflow_counter = ctx.overflow_counter.wrapping_add(1);
+        }
         //log::info!("BLACKBOX:  hdr {loop_count},{len}");
         loop_count = loop_count.wrapping_add(1);
     }
@@ -257,7 +260,6 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
     ctx.blackbox.set_state(LoggerState::Running);
 
     loop_count = 0;
-    let mut force_i_frame = false;
     loop {
         // blocking
         let gyro_pid_msg = ctx.gyro_pid_receiver.changed().await;
@@ -312,13 +314,16 @@ pub async fn run(ctx: &'static mut BlackboxEncoderContext) {
         }
 
         //log::info!("BLACKBOX: state {}", ctx.blackbox.state().discriminant());
-        let len = ctx.blackbox.update(&mut SliceEncoder::new(&mut ctx.buffer), time_us, force_i_frame);
+        let len = ctx.blackbox.update(&mut SliceEncoder::new(&mut ctx.buffer), time_us);
 
-        // Force the blackbox logger to write an I Frame (keyframe) the next time around if there was an overflow.
         if len > 0 {
             //log::info!("BLACKBOX: len {len}");
-            force_i_frame =
-                BlackboxWriteBlock::send_data_to_blackbox_writer_task(&ctx.buffer[..len], &mut ctx.overflow_counter);
+            let overflow = BlackboxWriteBlock::send_data_to_blackbox_writer_task(&ctx.buffer[..len]);
+            if overflow {
+                // Force the blackbox logger to write an I Frame (keyframe) the next time around if there was an overflow.
+                ctx.blackbox.force_log_i_frame();
+                ctx.overflow_counter = ctx.overflow_counter.wrapping_add(1);
+            }
         }
 
         if ctx.blackbox.is_active() && loop_count.is_multiple_of(10) {
