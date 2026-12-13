@@ -24,8 +24,8 @@ pub(crate) enum UbxState {
     WaitingForSync2,
     Class,
     Id,
-    LengthLow,
-    LengthHigh(u8),
+    PayloadSizeLow,
+    PayloadSizeHigh(u8),
     Payload(usize),
     ChecksumA,
     ChecksumB(u8),
@@ -65,18 +65,18 @@ impl UbxState {
             Self::Id => {
                 packet.id = byte;
                 packet.update_checksum(byte);
-                Self::LengthLow
+                Self::PayloadSizeLow
             }
-            Self::LengthLow => {
+            Self::PayloadSizeLow => {
                 packet.update_checksum(byte);
-                Self::LengthHigh(byte)
+                Self::PayloadSizeHigh(byte)
             }
-            Self::LengthHigh(length_low) => {
-                packet.payload_length = u16::from_le_bytes([length_low, byte]) as usize;
+            Self::PayloadSizeHigh(size_low) => {
+                packet.payload_size = u16::from_le_bytes([size_low, byte]) as usize;
                 packet.update_checksum(byte);
-                if packet.payload_length > UbxPacket::MAX_PAYLOAD_SIZE {
+                if packet.payload_size > UbxPacket::MAX_PAYLOAD_SIZE {
                     Self::WaitingForSync1
-                } else if packet.payload_length == 0 {
+                } else if packet.payload_size == 0 {
                     Self::ChecksumA
                 } else {
                     Self::Payload(0)
@@ -86,7 +86,7 @@ impl UbxState {
                 packet.payload[payload_index] = byte;
                 payload_index += 1;
                 packet.update_checksum(byte);
-                if payload_index == packet.payload_length { Self::ChecksumA } else { Self::Payload(payload_index) }
+                if payload_index == packet.payload_size { Self::ChecksumA } else { Self::Payload(payload_index) }
             }
             Self::ChecksumA => Self::ChecksumB(byte),
             Self::ChecksumB(received_checksum_a) => {
@@ -105,10 +105,8 @@ impl UbxState {
 pub struct UbxPacket {
     class: u8,
     id: u8,
-    payload_length: usize,
-
+    payload_size: usize,
     payload: [u8; Self::MAX_PAYLOAD_SIZE],
-
     checksum_a: u8,
     checksum_b: u8,
 }
@@ -124,11 +122,11 @@ impl UbxPacket {
     pub const MAX_PAYLOAD_SIZE: usize = 256;
 
     pub const fn new() -> Self {
-        Self { class: 0, id: 0, payload_length: 0, payload: [0; Self::MAX_PAYLOAD_SIZE], checksum_a: 0, checksum_b: 0 }
+        Self { class: 0, id: 0, payload_size: 0, payload: [0; Self::MAX_PAYLOAD_SIZE], checksum_a: 0, checksum_b: 0 }
     }
 
     fn reset(&mut self) {
-        self.payload_length = 0;
+        self.payload_size = 0;
         self.checksum_a = 0;
         self.checksum_b = 0;
     }
@@ -140,7 +138,7 @@ impl UbxPacket {
     }
 
     pub fn try_ubx_message(&self) -> Option<UbxMessage<'_>> {
-        UbxMessage::new_from_u8_class(self.class, self.id, &self.payload[..self.payload_length])
+        UbxMessage::new_from_u8_class(self.class, self.id, &self.payload[..self.payload_size])
     }
 }
 
@@ -157,8 +155,6 @@ impl Default for UbxParser {
 }
 
 impl UbxParser {
-    pub const MAX_PAYLOAD_SIZE: usize = 256;
-
     pub const fn new() -> Self {
         Self { state: UbxState::WaitingForSync1, packet: UbxPacket::new() }
     }

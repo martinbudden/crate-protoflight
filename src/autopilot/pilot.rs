@@ -13,7 +13,6 @@ pub type KalmanState = sensor_fusion::KalmanStateZ;
 #[cfg(any(feature = "gps", feature = "optical_flow"))]
 pub type KalmanState = sensor_fusion::KalmanStateXyz;
 
-#[allow(unused)]
 use super::{
     dual_ring_pid_horizontal::HorizontalPositionDualRingPid, dual_ring_pid_vertical::MultirotorAltitudeDualRingPid,
 };

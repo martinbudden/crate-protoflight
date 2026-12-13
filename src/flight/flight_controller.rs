@@ -761,7 +761,7 @@ impl AngleModeCalculationState {
         stabilization_mode: FlightStabilizationMode,
         dt: f32,
     ) {
-        *self = match core::mem::take(self) {
+        *self = match *self {
             Self::CalculateRoll => {
                 let roll_angle_degrees = FlightController::roll_angle_degrees_ned(orientation);
                 let roll_angle_delta = (roll_angle_degrees - roll.angle_pid.previous_measurement())

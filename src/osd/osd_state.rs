@@ -292,7 +292,7 @@ impl OsdState {
         osd_config: &OsdConfig,
         time_us: u64,
     ) {
-        *self = match core::mem::take(self) {
+        *self = match *self {
             Self::Init => self.init(display_port_mutex).await,
             Self::Start => self.start(display_port_mutex).await,
             Self::UpdateHeartbeat => self.update_heartbeat(display_port_mutex).await,

@@ -500,7 +500,7 @@ mod tests {
         assert!(option.is_some());
         assert_eq!(option, Some(b"GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30".as_slice()));
         if let Some(slice) = option {
-            assert_eq!(slice, b"GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30".as_slice())
+            assert_eq!(slice, b"GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30".as_slice());
         }
     }
     #[test]

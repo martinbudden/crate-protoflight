@@ -360,110 +360,110 @@ mod tests {
     #[test]
     fn healthy_radio_stays_idle() {
         let config = test_config(FailsafeProcedure::DropIt);
-        let mut handler = FailsafeSettings::new(&config);
+        let settings = FailsafeSettings::new(&config);
 
         let mut failsafe_state = FailsafeState::Idle;
-        failsafe_state.update(0, true, false, &mut handler);
+        failsafe_state.update(0, true, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::IDLE);
     }
 
     #[test]
     fn radio_loss_starts_monitoring() {
         let config = test_config(FailsafeProcedure::DropIt);
-        let mut handler = FailsafeSettings::new(&config);
+        let settings = FailsafeSettings::new(&config);
 
         let mut failsafe_state = FailsafeState::RxLossMonitoring { loss_started_at_us: 0 };
-        failsafe_state.update(0, false, false, &mut handler);
+        failsafe_state.update(0, false, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_MONITORING);
     }
 
     #[test]
     fn drop_it_disarms_after_delay() {
         let config = test_config(FailsafeProcedure::DropIt);
-        let mut handler = FailsafeSettings::new(&config);
+        let settings = FailsafeSettings::new(&config);
 
         let mut failsafe_state = FailsafeState::RxLossMonitoring { loss_started_at_us: 0 };
-        failsafe_state.update(0, false, false, &mut handler);
+        failsafe_state.update(0, false, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_MONITORING);
 
         let mut failsafe_state = FailsafeState::RxLossMonitoring { loss_started_at_us: 0 };
-        failsafe_state.update(1_000_000, false, false, &mut handler);
+        failsafe_state.update(1_000_000, false, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::DISARMED);
     }
 
     #[test]
     fn radio_recovery_requires_continuous_valid_data() {
         let config = test_config(FailsafeProcedure::DropIt);
-        let mut handler = FailsafeSettings::new(&config);
+        let settings = FailsafeSettings::new(&config);
         let mut failsafe_state = FailsafeState::Idle;
 
-        failsafe_state.update(0, false, false, &mut handler);
+        failsafe_state.update(0, false, false, &settings);
 
         // Radio returns.
-        failsafe_state.update(500_000, true, false, &mut handler);
+        failsafe_state.update(500_000, true, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_RECOVERED);
 
         // Radio disappears again. Recovery timer must reset.
-        failsafe_state.update(600_000, false, false, &mut handler);
+        failsafe_state.update(600_000, false, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_MONITORING);
 
         // Radio returns again.
-        failsafe_state.update(700_000, true, false, &mut handler);
+        failsafe_state.update(700_000, true, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_RECOVERED);
 
-        failsafe_state.update(700_001, true, false, &mut handler);
+        failsafe_state.update(700_001, true, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::IDLE);
     }
 
     #[test]
     fn auto_landing_transitions_to_landed() {
         let config = test_config(FailsafeProcedure::AutoLanding);
-        let mut handler = FailsafeSettings::new(&config);
+        let settings = FailsafeSettings::new(&config);
         let mut failsafe_state = FailsafeState::Idle;
 
-        failsafe_state.update(0, false, false, &mut handler);
+        failsafe_state.update(0, false, false, &settings);
 
-        failsafe_state.update(1_000_000, false, false, &mut handler);
+        failsafe_state.update(1_000_000, false, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::LANDING);
 
-        failsafe_state.update(2_999_999, false, false, &mut handler);
+        failsafe_state.update(2_999_999, false, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::LANDING);
 
-        failsafe_state.update(3_000_000, false, false, &mut handler);
+        failsafe_state.update(3_000_000, false, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::LANDED);
     }
 
     #[test]
     fn gps_rescue_requires_valid_radio_and_override() {
         let config = test_config(FailsafeProcedure::GpsRescue);
-        let mut handler = FailsafeSettings::new(&config);
+        let settings = FailsafeSettings::new(&config);
 
         let mut failsafe_state = FailsafeState::Idle;
-        failsafe_state.update(0, false, false, &mut handler);
-        failsafe_state.update(1_000_000, false, false, &mut handler);
+        failsafe_state.update(0, false, false, &settings);
+        failsafe_state.update(1_000_000, false, false, &settings);
 
-        failsafe_state.update(1_100_000, false, true, &mut handler);
+        failsafe_state.update(1_100_000, false, true, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::GPS_RESCUE);
 
-        failsafe_state.update(1_200_000, true, false, &mut handler);
+        failsafe_state.update(1_200_000, true, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::GPS_RESCUE);
 
-        failsafe_state.update(1_400_000, true, true, &mut handler);
+        failsafe_state.update(1_400_000, true, true, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::RX_LOSS_RECOVERED);
 
-        failsafe_state.update(1_400_001, true, false, &mut handler);
+        failsafe_state.update(1_400_001, true, false, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::IDLE);
     }
 
     #[test]
     fn disarmed_state_is_terminal() {
         let config = test_config(FailsafeProcedure::DropIt);
-        let mut handler = FailsafeSettings::new(&config);
+        let settings = FailsafeSettings::new(&config);
 
         let mut failsafe_state = FailsafeState::Idle;
-        failsafe_state.update(0, false, false, &mut handler);
+        failsafe_state.update(0, false, false, &settings);
 
-        failsafe_state.update(10_000_000, false, true, &mut handler);
+        failsafe_state.update(10_000_000, false, true, &settings);
         assert_eq!(failsafe_state.discriminant(), FailsafeState::DISARMED);
     }
 }

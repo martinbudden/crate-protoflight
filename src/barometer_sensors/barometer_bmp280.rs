@@ -510,6 +510,7 @@ pub enum Bmp280OperatingMode {
     #[default]
     Normal,
 }
+
 impl Bmp280OperatingMode {
     const fn register_value(self) -> u8 {
         match self {
