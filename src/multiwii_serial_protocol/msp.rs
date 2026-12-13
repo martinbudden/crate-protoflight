@@ -720,7 +720,6 @@ impl Msp {
         dst.write_u8(config.sample_rate);
         // Added in MSP API 1.45
         dst.write_u32(config.fields_disabled_mask);
-
         MspResult::Ack
     }
     async fn set_blackbox_config(src: &mut StreamBufReader<'_>, publisher: &ConfigPublisher) -> MspResult {
@@ -747,7 +746,7 @@ impl Msp {
 
         if src.bytes_remaining() >= 1 {
             // sample_rate specified, so use it directly
-            config.sample_rate = src.read_u8();
+            config.sample_rate = src.read_u8().min(1);
         } else {
             // sample_rate not specified in MSP, so calculate it from old p_ratio
             _ = p_ratio;
@@ -769,13 +768,12 @@ impl Msp {
 
 impl Msp {
     async fn advanced_config(dst: &mut StreamBufWriter<'_>) -> MspResult {
-        let (gyro, motor, motor_device) = {
+        let (gyro, motor, motor_device, pid_process) = {
             let global_config = GLOBAL_CONFIG.lock().await;
-            (global_config.gyro, global_config.motor, global_config.motor_device)
+            (global_config.gyro, global_config.motor, global_config.motor_device, global_config.pid_process)
         };
         dst.write_u8(1); // was gyro_sync_denom - removed in API 1.43
-        // dst.write_u8(pid.pid_process_denom); TODO: pid process denom in MSP
-        dst.write_u8(1);
+        dst.write_u8(pid_process.pid_process_denom);
         dst.write_u8(motor_device.use_continuous_update);
         dst.write_u8(motor_device.motor_protocol as u8);
         dst.write_u16(motor_device.motor_pwm_rate);
@@ -788,7 +786,7 @@ impl Msp {
         dst.write_u16(gyro.gyro_calibration_duration);
         dst.write_u16(gyro.gyro_offset_yaw.cast_unsigned());
         dst.write_u8(gyro.check_overflow);
-        //Added in MSP API 1.42
+        // Added in MSP API 1.42
         #[cfg(feature = "debug")]
         {
             dst.write_u8(crate::tasks::GLOBAL_DEBUG.mode());
@@ -799,7 +797,6 @@ impl Msp {
             dst.write_u8(0);
             dst.write_u8(8);
         }
-
         MspResult::Ack
     }
     async fn set_advanced_config(src: &mut StreamBufReader<'_>, publisher: &ConfigPublisher) -> MspResult {
@@ -811,9 +808,10 @@ impl Msp {
         let mut gyro = global_config.gyro;
         let mut motor = global_config.motor;
         let mut motor_device = global_config.motor_device;
+        let mut pid_process = global_config.pid_process;
 
         _ = src.read_u8(); // was gyro_sync_denom - removed in API 1.43
-        _ = src.read_u8(); // pid_process_denom
+        pid_process.pid_process_denom = src.read_u8();
         motor_device.use_continuous_update = src.read_u8();
         motor_device.set_motor_protocol(src.read_u8());
         motor_device.motor_pwm_rate = src.read_u16();
@@ -844,6 +842,10 @@ impl Msp {
         if motor_device != global_config.motor_device {
             global_config.motor_device = motor_device;
             publisher.publish(ConfigItem::MotorDevice(motor_device)).await;
+        }
+        if pid_process != global_config.pid_process {
+            global_config.pid_process = pid_process;
+            publisher.publish(ConfigItem::PidProcess(pid_process)).await;
         }
         MspResult::Ack
     }

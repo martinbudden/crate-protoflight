@@ -9,6 +9,8 @@ pub struct MspPacket {
     pub msp_version: MspVersion,
     pub cmd: u16,
     pub flags: u8,
+    pub checksum1: u8,
+    pub checksum2: u8,
     pub data_size: u16,
     pub payload: [u8; Self::BUF_SIZE],
 }
@@ -30,6 +32,8 @@ impl MspPacket {
             msp_version: MspVersion::V1,
             cmd: 0,
             flags: 0,
+            checksum1: 0,
+            checksum2: 0,
             data_size: 0,
             payload: [0u8; Self::BUF_SIZE],
         }
@@ -90,12 +94,158 @@ pub enum MspParserState {
     },
 }
 
+impl MspParserState {
+    #[allow(clippy::too_many_lines)]
+    pub fn on_data_received(&mut self, packet: &mut MspPacket, byte: u8) -> Option<MspPacket> {
+        let mut complete = false;
+        // We take the state out to mutate it, then put it back.
+        // This is a common Rust idiom for state machines.
+        *self = match *self {
+            Self::Idle => match byte {
+                b'M' => Self::HeaderM,
+                b'X' => Self::HeaderX,
+                _ => Self::Idle,
+            },
+            Self::HeaderM => match byte {
+                b'<' | b'>' => {
+                    packet.packet_type = if byte == b'<' { MspPacketType::Command } else { MspPacketType::Reply };
+                    Self::HeaderV1 { offset: 0, checksum: 0 }
+                }
+                _ => Self::Idle,
+            },
+            Self::HeaderX => match byte {
+                b'<' | b'>' => {
+                    packet.packet_type = if byte == b'<' { MspPacketType::Command } else { MspPacketType::Reply };
+                    Self::HeaderV2 { version: MspVersion::V2, offset: 0, checksum1: 0, checksum2: 0 }
+                }
+                _ => Self::Idle,
+            },
+            Self::HeaderV1 { mut offset, mut checksum } => {
+                packet.payload[offset] = byte;
+                checksum ^= byte;
+                offset += 1;
+                if offset == 2 {
+                    // Size and Cmd byte
+                    let size = packet.payload[0] as usize;
+                    let cmd = packet.payload[1];
+                    if size > packet.payload.len() {
+                        Self::Idle
+                    } else if cmd == 255 {
+                        // V2_FRAME_ID
+                        Self::HeaderV2 { version: MspVersion::V2overV1, offset: 2, checksum1: checksum, checksum2: 0 }
+                    } else if size > 0 {
+                        Self::PayloadV1 { len: size, cmd, offset: 0, checksum }
+                    } else {
+                        Self::ChecksumV1 { checksum }
+                    }
+                } else {
+                    Self::HeaderV1 { offset, checksum }
+                }
+            }
+            Self::PayloadV1 { len, cmd, mut offset, mut checksum } => {
+                packet.payload[offset] = byte;
+                checksum ^= byte;
+                offset += 1;
+                if offset == len {
+                    packet.cmd = u16::from(cmd);
+                    Self::ChecksumV1 { checksum }
+                } else {
+                    Self::PayloadV1 { len, cmd, offset, checksum }
+                }
+            }
+            Self::HeaderV2 { version, mut offset, mut checksum1, mut checksum2 } => {
+                packet.payload[offset] = byte;
+                if version == MspVersion::V2overV1 {
+                    checksum1 ^= byte;
+                }
+                checksum2 = CrcDvbS2::update(checksum2, byte);
+                offset += 1;
+
+                // Header size is 5 bytes.
+                // V2Native: offset 0..5 (ends at 5)
+                // V2overV1: offset 2..7 (ends at 7)
+                //let header_len = 5;
+                let start_index = if version == MspVersion::V2overV1 { 2 } else { 0 };
+                let header_end = start_index + 5;
+
+                if offset == header_end {
+                    // Use the start_index to find the V2 fields
+                    if start_index + 4 > packet.payload.len() {
+                        Self::Idle
+                    } else {
+                        let flags = packet.payload[start_index];
+                        let cmd =
+                            u16::from_le_bytes([packet.payload[start_index + 1], packet.payload[start_index + 2]]);
+                        let size =
+                            u16::from_le_bytes([packet.payload[start_index + 3], packet.payload[start_index + 4]])
+                                as usize;
+                        if size > packet.payload.len() {
+                            Self::Idle
+                        } else {
+                            Self::PayloadV2 {
+                                version,
+                                len: size,
+                                cmd,
+                                flags,
+                                offset: 0, // Reset to 0 to start filling payload
+                                checksum1,
+                                checksum2,
+                            }
+                        }
+                    }
+                } else {
+                    Self::HeaderV2 { version, offset, checksum1, checksum2 }
+                }
+            }
+            Self::PayloadV2 { version, len, cmd, flags, mut offset, mut checksum1, mut checksum2 } => {
+                packet.payload[offset] = byte;
+                if version == MspVersion::V2overV1 {
+                    checksum1 ^= byte;
+                }
+                checksum2 = CrcDvbS2::update(checksum2, byte);
+                offset += 1;
+                if offset == len {
+                    packet.cmd = cmd;
+                    packet.flags = flags;
+                    Self::ChecksumV2 { version, checksum1, checksum2 }
+                } else {
+                    Self::PayloadV2 { version, len, cmd, flags, offset, checksum1, checksum2 }
+                }
+            }
+            Self::ChecksumV1 { checksum } => {
+                packet.checksum1 = checksum;
+                if checksum == byte {
+                    complete = true;
+                }
+                Self::Idle
+            }
+            Self::ChecksumV2 { version, mut checksum1, checksum2 } => {
+                packet.checksum2 = checksum2;
+                if version == MspVersion::V2overV1 {
+                    // V2 over V1 has an extra CRC step
+                    if checksum2 == byte {
+                        // XOR the CRC byte into the V1 sum before moving to the final check
+                        checksum1 ^= byte;
+                        Self::ChecksumV1 { checksum: checksum1 }
+                    } else {
+                        Self::Idle
+                    }
+                } else {
+                    if checksum2 == byte {
+                        complete = true;
+                    }
+                    Self::Idle
+                }
+            }
+        };
+        if complete { Some(*packet) } else { None }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MspParser {
     parser_state: MspParserState,
     packet: MspPacket,
-    pub checksum1: u8,
-    pub checksum2: u8,
 }
 
 #[allow(unused)]
@@ -116,8 +266,6 @@ impl MspParser {
             //stream_state: MspStreamState::Idle,
             parser_state: MspParserState::Idle,
             packet: MspPacket::new(),
-            checksum1: 0,
-            checksum2: 0,
         }
     }
 }
@@ -129,159 +277,9 @@ impl Default for MspParser {
 }
 
 impl MspParser {
-    #[allow(clippy::too_many_lines)]
     #[allow(unused)]
     pub fn on_data_received(&mut self, byte: u8) -> Option<MspPacket> {
-        let mut complete = false;
-        // We take the state out to mutate it, then put it back.
-        // This is a common Rust idiom for state machines.
-        self.parser_state = match core::mem::take(&mut self.parser_state) {
-            MspParserState::Idle => match byte {
-                b'M' => MspParserState::HeaderM,
-                b'X' => MspParserState::HeaderX,
-                _ => MspParserState::Idle,
-            },
-            MspParserState::HeaderM => match byte {
-                b'<' | b'>' => {
-                    self.packet.packet_type = if byte == b'<' { MspPacketType::Command } else { MspPacketType::Reply };
-                    MspParserState::HeaderV1 { offset: 0, checksum: 0 }
-                }
-                _ => MspParserState::Idle,
-            },
-            MspParserState::HeaderX => match byte {
-                b'<' | b'>' => {
-                    self.packet.packet_type = if byte == b'<' { MspPacketType::Command } else { MspPacketType::Reply };
-                    MspParserState::HeaderV2 { version: MspVersion::V2, offset: 0, checksum1: 0, checksum2: 0 }
-                }
-                _ => MspParserState::Idle,
-            },
-            MspParserState::HeaderV1 { mut offset, mut checksum } => {
-                self.packet.payload[offset] = byte;
-                checksum ^= byte;
-                offset += 1;
-                if offset == 2 {
-                    // Size and Cmd byte
-                    let size = self.packet.payload[0] as usize;
-                    let cmd = self.packet.payload[1];
-                    if size > self.packet.payload.len() {
-                        MspParserState::Idle
-                    } else if cmd == 255 {
-                        // V2_FRAME_ID
-                        MspParserState::HeaderV2 {
-                            version: MspVersion::V2overV1,
-                            offset: 2,
-                            checksum1: checksum,
-                            checksum2: 0,
-                        }
-                    } else if size > 0 {
-                        MspParserState::PayloadV1 { len: size, cmd, offset: 0, checksum }
-                    } else {
-                        MspParserState::ChecksumV1 { checksum }
-                    }
-                } else {
-                    MspParserState::HeaderV1 { offset, checksum }
-                }
-            }
-            MspParserState::PayloadV1 { len, cmd, mut offset, mut checksum } => {
-                self.packet.payload[offset] = byte;
-                checksum ^= byte;
-                offset += 1;
-                if offset == len {
-                    self.packet.cmd = u16::from(cmd);
-                    MspParserState::ChecksumV1 { checksum }
-                } else {
-                    MspParserState::PayloadV1 { len, cmd, offset, checksum }
-                }
-            }
-            MspParserState::HeaderV2 { version, mut offset, mut checksum1, mut checksum2 } => {
-                self.packet.payload[offset] = byte;
-                if version == MspVersion::V2overV1 {
-                    checksum1 ^= byte;
-                }
-                checksum2 = CrcDvbS2::update(checksum2, byte);
-                offset += 1;
-
-                // Header size is 5 bytes.
-                // V2Native: offset 0..5 (ends at 5)
-                // V2overV1: offset 2..7 (ends at 7)
-                //let header_len = 5;
-                let start_index = if version == MspVersion::V2overV1 { 2 } else { 0 };
-                let header_end = start_index + 5;
-
-                if offset == header_end {
-                    // Use the start_index to find the V2 fields
-                    if start_index + 4 > self.packet.payload.len() {
-                        MspParserState::Idle
-                    } else {
-                        let flags = self.packet.payload[start_index];
-                        let cmd = u16::from_le_bytes([
-                            self.packet.payload[start_index + 1],
-                            self.packet.payload[start_index + 2],
-                        ]);
-                        let size = u16::from_le_bytes([
-                            self.packet.payload[start_index + 3],
-                            self.packet.payload[start_index + 4],
-                        ]) as usize;
-                        if size > self.packet.payload.len() {
-                            MspParserState::Idle
-                        } else {
-                            MspParserState::PayloadV2 {
-                                version,
-                                len: size,
-                                cmd,
-                                flags,
-                                offset: 0, // Reset to 0 to start filling payload
-                                checksum1,
-                                checksum2,
-                            }
-                        }
-                    }
-                } else {
-                    MspParserState::HeaderV2 { version, offset, checksum1, checksum2 }
-                }
-            }
-            MspParserState::PayloadV2 { version, len, cmd, flags, mut offset, mut checksum1, mut checksum2 } => {
-                self.packet.payload[offset] = byte;
-                if version == MspVersion::V2overV1 {
-                    checksum1 ^= byte;
-                }
-                checksum2 = CrcDvbS2::update(checksum2, byte);
-                offset += 1;
-                if offset == len {
-                    self.packet.cmd = cmd;
-                    self.packet.flags = flags;
-                    MspParserState::ChecksumV2 { version, checksum1, checksum2 }
-                } else {
-                    MspParserState::PayloadV2 { version, len, cmd, flags, offset, checksum1, checksum2 }
-                }
-            }
-            MspParserState::ChecksumV1 { checksum } => {
-                self.checksum1 = checksum;
-                if checksum == byte {
-                    complete = true;
-                }
-                MspParserState::Idle
-            }
-            MspParserState::ChecksumV2 { version, mut checksum1, checksum2 } => {
-                self.checksum2 = checksum2;
-                if version == MspVersion::V2overV1 {
-                    // V2 over V1 has an extra CRC step
-                    if checksum2 == byte {
-                        // XOR the CRC byte into the V1 sum before moving to the final check
-                        checksum1 ^= byte;
-                        MspParserState::ChecksumV1 { checksum: checksum1 }
-                    } else {
-                        MspParserState::Idle
-                    }
-                } else {
-                    if checksum2 == byte {
-                        complete = true;
-                    }
-                    MspParserState::Idle
-                }
-            }
-        };
-        if complete { Some(self.packet) } else { None }
+        self.parser_state.on_data_received(&mut self.packet, byte)
     }
 }
 
@@ -415,8 +413,8 @@ mod tests {
         if let Some(msp_packet) = option {
             // Final Verification
             assert_eq!(parser.parser_state, MspParserState::Idle);
-            assert_eq!(244, parser.checksum1);
-            assert_eq!(19, parser.checksum2);
+            assert_eq!(244, msp_packet.checksum1);
+            assert_eq!(19, msp_packet.checksum2);
             assert_eq!(msp_packet.cmd, 0x0102);
             assert_eq!(msp_packet.flags, 0);
             assert_eq!(&parser.packet.payload[0..2], &[0xAA, 0xBB]);
