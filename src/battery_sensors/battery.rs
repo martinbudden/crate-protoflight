@@ -1,9 +1,10 @@
 #![cfg(feature = "battery")]
 #![allow(unused)]
 
+use core::ops::{Index, IndexMut};
+
 #[cfg(feature = "serde")]
 use ::serde::{Deserialize, Serialize};
-use core::ops::{Index, IndexMut};
 #[cfg(feature = "storage")]
 use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
 
@@ -16,6 +17,7 @@ pub enum BatteryState {
     NotPresent,
     Init,
 }
+
 /// Per-profile battery settings (voltage thresholds, capacity).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -49,14 +51,11 @@ impl Default for BatteryProfile {
 impl BatteryProfile {
     pub const COUNT: usize = 3;
     pub const MAX_NAME_LENGTH: usize = 8;
-    pub const CELL_VOLTAGE_RANGE_MIN: u16 = 100;
-    pub const CELL_VOLTAGE_RANGE_MAX: u16 = 500;
-    pub const CELL_VOLTAGE_DEFAULT_MIN: u16 = 330;
 
     pub const fn new() -> Self {
         Self {
-            max_cell_voltage_v_x100: Self::CELL_VOLTAGE_RANGE_MAX,
-            min_cell_voltage_v_x100: Self::CELL_VOLTAGE_RANGE_MIN,
+            max_cell_voltage_v_x100: 430,
+            min_cell_voltage_v_x100: 330,
             warning_cell_voltage_v_x100: 350,
             full_cell_voltage_v_x100: 410,
             battery_capacity_mah: 0,

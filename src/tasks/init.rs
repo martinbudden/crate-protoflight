@@ -1,10 +1,11 @@
-use embassy_executor::Spawner;
-
 use crate::{
     boards::{BoardInit, targets::Board},
     config::GLOBAL_CONFIG,
     tasks::errors::TaskInitError,
 };
+use embassy_executor::Spawner;
+#[allow(unused)]
+use imu_sensors::Imu;
 
 /// Protoflight initialization, called directly from main.
 /// Does the following:
@@ -42,12 +43,12 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
     // Lock the GLOBAL_CONFIGs.
     // ======================================================
 
-    // The lock is held until all the task context have been initialized.
+    // The lock is held until all the task contexts have been initialized.
     // This is perfectly fine since no tasks have been spawned yet, so nothing will be blocked.
     let config = GLOBAL_CONFIG.lock().await;
 
     // ======================================================
-    // Create the board from using the board support package.
+    // Create the board using the board support package.
     // ======================================================
 
     let board_init = BoardInit {
@@ -100,11 +101,16 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
     // Initialize the task contexts.
     // ======================================================
 
+    // TODO: when available: let gyro_sample_rate_hz = board.imu.preferred_sample_rate_hz();
+    let gyro_sample_rate_hz = 8000;
+    let blackbox_sample_denominator = u32::from(config.blackbox.sample_rate);
     #[rustfmt::skip]
     let gyro_pid_ctx = tasks::gyro_pid::init(
         board.imu,
         config.imu_filter_bank,
-        8000,
+        gyro_sample_rate_hz,
+        config.pid_process.pid_process_denom.into(),
+        blackbox_sample_denominator,
         #[cfg(feature = "rpm_filters")] config.rpm_notch_filter_bank,
         #[cfg(feature = "rpm_filters")] 0.001,
     );
@@ -134,8 +140,41 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
         .map(|(usb_sender, usb_receiver)| tasks::msp::init(usb_sender, usb_receiver));
     #[cfg(feature = "blackbox")]
     let blackbox_writer_ctx = tasks::blackbox_writer::init(board.sdcard_volume);
+
     #[cfg(feature = "blackbox")]
-    let blackbox_encoder_ctx = tasks::blackbox_encoder::init(config.blackbox);
+    let blackbox_encoder_ctx = {
+        // Temporary changes to blackbox config for debugging.
+        use blackbox_logger::FieldSelect;
+        let mut blackbox_config = config.blackbox;
+        blackbox_config.fields_disabled_mask = FieldSelect::PID_STERM_ROLL
+        | FieldSelect::PID_STERM_PITCH
+        | FieldSelect::PID_STERM_YAW
+        | FieldSelect::PID_KTERM
+        //| FieldSelect::PID
+        | FieldSelect::RSSI
+        //| FieldSelect::SETPOINT
+        //| FieldSelect::GYRO_UNFILTERED
+        //| FieldSelect::MOTOR_RPM
+        | FieldSelect::BATTERY_VOLTAGE
+        | FieldSelect::BATTERY_CURRENT
+        | FieldSelect::BAROMETER
+        | FieldSelect::RANGEFINDER
+        | FieldSelect::ATTITUDE
+        //| FieldSelect::ACCELEROMETER
+        //| FieldSelect::GYRO
+        //| FieldSelect::RC_COMMANDS
+        //| FieldSelect::MOTOR
+        | FieldSelect::MAGNETOMETER;
+        //config.huffman_compress = true;
+        tasks::blackbox_encoder::init(
+            blackbox_config,
+            &config.motor,
+            &config.battery_profiles[config.system.active_battery_profile as usize],
+            config.current_sensor_adc,
+            config.pid_process.pid_process_denom,
+            gyro_sample_rate_hz,
+        )
+    };
 
     #[cfg(feature = "autopilot")]
     let autopilot_ctx = tasks::autopilot::init();
@@ -181,7 +220,7 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
 
     let gyro_pid_spawner = board.gyro_pid_spawner;
     let motor_mixer_spawner = board.motor_mixer_spawner;
-    let rx_spawner = board.motor_mixer_spawner;
+    let rx_spawner = board.rx_spawner;
     let background_spawner = board.background_spawner;
     let board = (); // so we don't inadvertently reuse board.
 

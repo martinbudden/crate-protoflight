@@ -3,6 +3,7 @@
 mod failsafe;
 mod global_config;
 mod imu_config;
+mod pid_process_config;
 mod profiles;
 mod rc_controls_config;
 mod rx_config;
@@ -18,6 +19,7 @@ pub use global_config::GLOBAL_CONFIG;
 pub use global_config::{ConfigItem, ConfigPublisher, ConfigSubscriber, config_subscriber};
 pub use global_config::{FastConfigItem, FastConfigPublisher, FastConfigSubscriber, fast_config_subscriber};
 pub use imu_config::ImuConfig;
+pub use pid_process_config::PidProcessConfig;
 pub use rc_controls_config::RcControlsConfig;
 pub use rx_config::RxConfig;
 pub use sensor_flags::SensorFlags;

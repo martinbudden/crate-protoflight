@@ -12,7 +12,8 @@ use crate::{
     autopilot::{AutopilotConfig, PositionHoldConfig},
     battery_sensors::{CurrentSensorAdcConfig, CurrentSensorVirtualConfig},
     config::{
-        FailsafeConfig, ImuConfig, RcControlsConfig, RxConfig, SensorFlags, SystemConfig, profiles::SchemaVersion,
+        FailsafeConfig, ImuConfig, PidProcessConfig, RcControlsConfig, RxConfig, SensorFlags, SystemConfig,
+        profiles::SchemaVersion,
     },
     flight::{
         AntiGravityConfig, ArmingConfig, CrashFlipConfig, CrashRecoveryConfig, DMaxConfig, FeatureFlags,
@@ -211,6 +212,7 @@ define_configs!(
         (FlightControlFilters, flight_control_filters, FlightControllerFiltersConfig),
         (ImuFilters, imu_filter_bank, ImuFilterBankConfig),
         (Gyro, gyro, GyroConfig),
+        (PidProcess, pid_process, PidProcessConfig),
         (Mixer, mixer, MixerConfig),
         (Motor, motor, MotorConfig),
         (MotorDevice, motor_device, MotorDeviceConfig),

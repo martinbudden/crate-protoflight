@@ -7,4 +7,6 @@ pub use current_sensor::{CurrentSensorAdcConfig, CurrentSensorVirtualConfig};
 
 #[allow(unused)]
 #[cfg(feature = "battery")]
-pub use battery::{BatteryConfig, BatteryMessage, BatteryProfiles, CurrentMeterReading, VoltageMeterReading};
+pub use battery::{
+    BatteryConfig, BatteryMessage, BatteryProfile, BatteryProfiles, CurrentMeterReading, VoltageMeterReading,
+};

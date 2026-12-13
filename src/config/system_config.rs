@@ -20,7 +20,7 @@ pub struct SystemConfig {
     pub configuration_state: u8,
     /// Boolean that determines whether stick arming can be used.
     pub enable_stick_arming: u8,
-    active_battery_profile: u8,
+    pub active_battery_profile: u8,
 }
 
 #[cfg(feature = "storage")]

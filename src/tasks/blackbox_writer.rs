@@ -11,7 +11,7 @@ use embassy_futures::yield_now;
 use static_cell::StaticCell;
 
 use crate::boards::SdCardVolume;
-use crate::tasks::blackbox_encoder::{BLACKBOX_WRITE_QUEUE, BlackboxWriteItem};
+use crate::tasks::blackbox_encoder::{BLACKBOX_WRITE_QUEUE, BlackboxWriteMessage};
 
 /// Type alias for the persistent SD card Directory.
 #[cfg(all(not(feature = "host"), feature = "sdcard"))]
@@ -152,25 +152,20 @@ pub async fn run(ctx: &'static mut BlackboxWriterContext) {
         let received = BLACKBOX_WRITE_QUEUE.receive().await;
         //log::info!("BLACKBOX WRITER: received item.");
         match received {
-            BlackboxWriteItem::Data(block) => {
+            BlackboxWriteMessage::Data(block) => {
                 #[cfg(any(feature = "host", feature = "sdcard"))]
                 append_to_sector_buffer(
                     &mut ctx.sector_buffer,
                     &mut ctx.sector_idx,
-                    &block.data[..block.len],
+                    &block.frame[..block.len],
                     &mut ctx.file,
                 );
-                #[cfg(feature = "host")]
-                {
-                    use std::io::Write as _;
-                    _ = ctx.file.flush();
-                }
                 yield_now().await;
                 if loop_count.is_multiple_of(100) {
                     log::info!(" BLACKBOX WRITER:write {loop_count},{0}", block.len);
                 }
             }
-            BlackboxWriteItem::Flush => {
+            BlackboxWriteMessage::Flush => {
                 #[cfg(any(feature = "host", feature = "sdcard"))]
                 flush_sector_buffer(&mut ctx.sector_buffer, ctx.sector_idx, &mut ctx.file);
                 ctx.sector_idx = 0;
@@ -198,6 +193,7 @@ fn append_to_sector_buffer(
 
     let space_remaining = BlackboxWriterContext::SECTOR_SIZE - *sector_idx;
 
+    debug_assert!(chunk.len() <= BlackboxWriterContext::SECTOR_SIZE);
     if chunk.len() <= space_remaining {
         let end = *sector_idx + chunk.len();
         sector_buffer[*sector_idx..end].copy_from_slice(chunk);
@@ -250,9 +246,9 @@ where
         let ext = entry.name.extension();
 
         // Verify the extension is "BBL" and the base starts with "LOG_"
-        if ext == b"BBL" && base.starts_with(b"LOG_") && base.len() >= 7 {
-            // Extract the 3 numeric characters from indices 4 to 7.
-            if let Ok(num_str) = core::str::from_utf8(&base[4..7])
+        if ext == b"BBL" && base.starts_with(b"LOG_") && base.len() >= 8 {
+            // Extract the 3 numeric characters from indices 4 to 8.
+            if let Ok(num_str) = core::str::from_utf8(&base[4..8])
                 && let Ok(idx) = num_str.parse::<u16>()
             {
                 highest_idx = highest_idx.max(idx);
@@ -260,16 +256,17 @@ where
         }
         ControlFlow::Continue(())
     });
-    if highest_idx >= 999 { 0 } else { highest_idx + 1 }
+    if highest_idx >= 9999 { 0 } else { highest_idx + 1 }
 }
 
 /// Helper function to perform pure ASCII modifications safely inside stack boundaries.
 #[allow(unused)]
 fn format_log_filename(index: u16, buf: &mut [u8; 12]) -> &str {
     buf[0..4].copy_from_slice(b"LOG_");
-    buf[7..12].copy_from_slice(b".BBL");
-    buf[4] = ((index / 100) % 10) as u8 + b'0';
-    buf[5] = ((index / 10) % 10) as u8 + b'0';
-    buf[6] = (index % 10) as u8 + b'0';
-    core::str::from_utf8(buf).unwrap_or("LOG_000.BBL")
+    buf[8..12].copy_from_slice(b".BBL");
+    buf[4] = ((index / 1000) % 10) as u8 + b'0';
+    buf[5] = ((index / 100) % 10) as u8 + b'0';
+    buf[6] = ((index / 10) % 10) as u8 + b'0';
+    buf[7] = (index % 10) as u8 + b'0';
+    core::str::from_utf8(buf).unwrap_or("LOG_0000.BBL")
 }

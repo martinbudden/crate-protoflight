@@ -83,8 +83,10 @@ pub struct GyroPidContext<I: ImuDevice> {
     flight_controller: FlightController,
     rc_controls: RcControls,
     rc_modes: BitSet64,
-    gyro_pid_send_count: u32,
-    gyro_pid_denominator: u32,
+    pid_process_denominator: u32,
+    pid_process_count: u32,
+    blackbox_send_count: u32,
+    blackbox_sample_denominator: u32,
     imu_data_rate_hz: u32,
     #[cfg(feature = "autopilot")]
     imu_integrator: ImuIntegrator,
@@ -93,7 +95,9 @@ pub struct GyroPidContext<I: ImuDevice> {
 pub fn init(
     imu: BoardImu,
     imu_filter_bank_config: ImuFilterBankConfig,
-    target_output_data_rate: u32,
+    gyro_sample_rate_hz: u32,
+    pid_process_denominator: u32,
+    blackbox_sample_denominator: u32,
     #[cfg(feature = "rpm_filters")] rpm_notch_filter_bank_config: motor_mixers::RpmNotchFilterBankConfig,
     #[cfg(feature = "rpm_filters")] looptime_seconds: f32,
 ) -> Result<&'static mut GyroPidContext<BoardImu>, TaskInitError> {
@@ -118,9 +122,11 @@ pub fn init(
         flight_controller: FlightController::new(),
         rc_controls: RcControls::new(),
         rc_modes: BitSet64::new(),
-        gyro_pid_send_count: 0,
-        gyro_pid_denominator: 10,
-        imu_data_rate_hz: target_output_data_rate,
+        pid_process_count: 0,
+        pid_process_denominator,
+        blackbox_send_count: 0,
+        blackbox_sample_denominator,
+        imu_data_rate_hz: gyro_sample_rate_hz,
         #[cfg(feature = "autopilot")]
         imu_integrator: ImuIntegrator::new(),
     };
@@ -133,8 +139,6 @@ pub fn init(
 /// and then updates the `GyroPidMessage` and sends it, so it can be picked up the the Blackbox and the OSD.
 #[embassy_executor::task]
 pub async fn run(ctx: &'static mut GyroPidContext<BoardImu>) {
-    log::info!("        GYRO_PID: task started");
-
     // Initialize IMU to use radians/s for gyro units and m/s^2 for acc units.
     let sample_rates = ctx
         .imu
@@ -145,6 +149,7 @@ pub async fn run(ctx: &'static mut GyroPidContext<BoardImu>) {
         Err(_err) => (1000, 1000),
     };
     ctx.imu_data_rate_hz = gyro_rate_hz;
+    log::info!("        GYRO_PID: task started {gyro_rate_hz} Hz");
 
     #[cfg(feature = "autopilot")]
     {
@@ -189,6 +194,7 @@ pub async fn run(ctx: &'static mut GyroPidContext<BoardImu>) {
 }
 
 /// Perform one iteration of the GYRO/PID loop.
+#[allow(clippy::too_many_lines)]
 async fn gyro_pid_loop_iteration(ctx: &mut GyroPidContext<BoardImu>) -> Result<(), ImuError> {
     // ****
     // The GYRO part of the GYRO/PID loop
@@ -244,100 +250,103 @@ async fn gyro_pid_loop_iteration(ctx: &mut GyroPidContext<BoardImu>) -> Result<(
         ctx.rc_modes = rx_message.rc_modes;
     }
 
-    // Calculate the motor commands:
-    // the flight controller updates its setpoints from the radio control_message
-    // and then updates the PIDs using `gyro_rps` and `orientation`.
-    // `setpoints_updated` is set if the setpoints have been updated because of a new radio_control_message,
-    // or if the flight controller has updated the setpoints because of crash or spin recovery.
-    let motor_commands =
-        ctx.flight_controller.calculate_motor_commands(gyro_rps, orientation, dt, ctx.rc_controls, ctx.rc_modes);
+    ctx.pid_process_count += 1;
+    if ctx.pid_process_count >= ctx.pid_process_denominator {
+        ctx.pid_process_count = 0;
+        // This is where the PIDs are updated..
+        // The flight controller updates its setpoints from the radio control_message
+        // and then updates the PIDs using `gyro_rps` and `orientation`.
+        let motor_commands =
+            ctx.flight_controller.calculate_motor_commands(gyro_rps, orientation, dt, ctx.rc_controls, ctx.rc_modes);
 
-    // Convert the motor commands calculated by the flight controller into a motor mixer message and send that message.
-    // The signal will be picked up by the motor mixer task.
-    // We signal every time round the GYRO/PID loop since the motor mixer also updates the RPM notch filters on this signal.
-    MOTOR_MIXER_SIGNAL.signal(MotorMixerMessage::from(motor_commands));
+        // Convert the motor commands calculated by the flight controller into a motor mixer message and send that message.
+        // The signal will be picked up by the motor mixer task.
+        // We signal every time round the GYRO/PID loop since the motor mixer also updates the RPM notch filters on this signal.
+        MOTOR_MIXER_SIGNAL.signal(MotorMixerMessage::from(motor_commands));
 
-    #[cfg(any(feature = "blackbox", feature = "osd"))]
-    {
-        // Send the GyroPidMessage on a denominator (eg 1/8)
-        // This will be picked up by the Blackbox and the OSD.
-        ctx.gyro_pid_send_count += 1;
-        if ctx.gyro_pid_send_count >= ctx.gyro_pid_denominator {
-            ctx.gyro_pid_send_count = 0;
+        #[cfg(any(feature = "autopilot", feature = "blackbox", feature = "osd"))]
+        {
+            // Send the GyroPidMessage on a denominator (eg 1/8)
+            // This will be picked up by the Autopilot, the Blackbox, and the OSD.
+            ctx.blackbox_send_count += 1;
+            if ctx.blackbox_send_count >= ctx.blackbox_sample_denominator {
+                ctx.blackbox_send_count = 0;
 
-            let roll_errors = ctx.flight_controller.roll.rate_pid.error();
-            let pitch_errors = ctx.flight_controller.pitch.rate_pid.error();
-            let yaw_errors = ctx.flight_controller.yaw_rate_pid.error();
-            let pid_errors_p = [roll_errors.p, pitch_errors.p, yaw_errors.p];
-            let pid_errors_i = [roll_errors.i, pitch_errors.i, yaw_errors.i];
-            let pid_errors_d = [roll_errors.d, pitch_errors.d];
+                let roll_errors = ctx.flight_controller.roll.rate_pid.error();
+                let pitch_errors = ctx.flight_controller.pitch.rate_pid.error();
+                let yaw_errors = ctx.flight_controller.yaw_rate_pid.error();
+                let pid_errors_p = [roll_errors.p, pitch_errors.p, yaw_errors.p];
+                let pid_errors_i = [roll_errors.i, pitch_errors.i, yaw_errors.i];
+                let pid_errors_d = [roll_errors.d, pitch_errors.d];
 
-            let time_us = embassy_time::Instant::now().as_micros();
-            let gyro_pid_message = GyroPidMessage {
-                orientation,
-                motor_commands,
-                acc: acc_mps2,
-                gyro_rps,
-                gyro_rps_unfiltered: gyro_unfiltered_rps,
-                pid_errors_p,
-                pid_errors_i,
-                pid_errors_d,
-                time_us,
-            };
-            ctx.gyro_pid_sender.send(gyro_pid_message);
-
-            if setpoints_updated {
-                // Only send a setpoint_message when the setpoints have actually been updated.
-                // This is picked up by the Blackbox.
-                // TODO fill out missing SetpointMessage fields.
-                let pid_errors_s = [roll_errors.s, pitch_errors.s, yaw_errors.s];
-                let pid_errors_k = [roll_errors.k, pitch_errors.k, yaw_errors.k];
-                let setpoint_message = SetpointMessage {
+                let time_us = embassy_time::Instant::now().as_micros();
+                let gyro_pid_message = GyroPidMessage {
+                    orientation,
+                    motor_commands,
+                    acc_mps2,
+                    gyro_rps,
+                    gyro_unfiltered_rps,
+                    pid_errors_p,
+                    pid_errors_i,
+                    pid_errors_d,
                     time_us,
-                    rc_modes: ctx.rc_modes,
-                    setpoints: [
-                        ctx.rc_controls.roll_stick_dps,
-                        ctx.rc_controls.pitch_stick_dps,
-                        ctx.rc_controls.yaw_stick_dps,
-                        ctx.rc_controls.throttle_stick,
-                    ],
-                    pid_errors_s,
-                    pid_errors_k,
-                    rx_controls_pwm: ctx.rc_controls.rx_controls_pwm,
-
-                    #[cfg(feature = "dshot_telemetry")]
-                    motor_rpm_d2: [0i16; SetpointMessage::MAX_SUPPORTED_MOTOR_COUNT],
-                    #[cfg(feature = "servos")]
-                    servos: [0i16; SetpointMessage::MAX_SUPPORTED_SERVO_COUNT],
-
-                    gps_state_flags: 0,
-                    failsafe_phase: ctx.rc_controls.failsafe_state,
-                    rx_signal_received: true,
-                    rx_flight_channel_is_valid: true,
                 };
-                //log::info!("        GYRO_PID armed:{}",setpoint_message.rc_modes.test(radio_controllers::RcMode::ARM));
-                ctx.setpoint_sender.send(setpoint_message);
+                // message used by autopilot for orientation in update, blackbox for recording, and OSD for display.
+                ctx.gyro_pid_sender.send(gyro_pid_message);
+
+                if setpoints_updated {
+                    // Only send a setpoint_message when the setpoints have actually been updated.
+                    // This is picked up by the Blackbox.
+                    // TODO fill out missing SetpointMessage fields.
+                    let pid_errors_s = [roll_errors.s, pitch_errors.s, yaw_errors.s];
+                    let pid_errors_k = [roll_errors.k, pitch_errors.k, yaw_errors.k];
+                    let setpoint_message = SetpointMessage {
+                        time_us,
+                        rc_modes: ctx.rc_modes,
+                        setpoints: [
+                            ctx.rc_controls.roll_stick_dps,
+                            ctx.rc_controls.pitch_stick_dps,
+                            ctx.rc_controls.yaw_stick_dps,
+                            ctx.rc_controls.throttle_stick,
+                        ],
+                        pid_errors_s,
+                        pid_errors_k,
+                        rx_controls_pwm: ctx.rc_controls.rx_controls_pwm,
+
+                        #[cfg(feature = "dshot_telemetry")]
+                        motor_rpm_d2: [0i16; SetpointMessage::MAX_SUPPORTED_MOTOR_COUNT],
+                        #[cfg(feature = "servos")]
+                        servos: [0i16; SetpointMessage::MAX_SUPPORTED_SERVO_COUNT],
+
+                        gps_state_flags: 0,
+                        failsafe_phase: ctx.rc_controls.failsafe_state,
+                        rx_signal_received: true,
+                        rx_flight_channel_is_valid: true,
+                    };
+                    //log::info!("        GYRO_PID armed:{}",setpoint_message.rc_modes.test(radio_controllers::RcMode::ARM));
+                    ctx.setpoint_sender.send(setpoint_message);
+                }
             }
         }
-    }
-    #[cfg(not(any(feature = "blackbox", feature = "osd")))]
-    {
-        // Use up unused variables.
-        _ = gyro_unfiltered_rps;
-        _ = setpoints_updated;
-    }
+        #[cfg(not(any(feature = "blackbox", feature = "osd")))]
+        {
+            // Use up unused variables.
+            _ = gyro_unfiltered_rps;
+            _ = setpoints_updated;
+        }
 
-    // ****
-    // Check if there has been in-flight adjustment of the PID gains, if so apply them.
-    // This happens infrequently.
-    // ****
-    //
-    // try_next_message() is a simple pointer check. If there's no message, it returns None instantly,
-    // so it won't mess up the 8kHz timing.
-    if let Some(wait_result) = ctx.fast_config_subscriber.try_next_message()
-        && let WaitResult::Message(fast_config_item) = wait_result
-    {
-        ctx.flight_controller.adjust_pid_gains(fast_config_item);
+        // ****
+        // Check if there has been in-flight adjustment of the PID gains, if so apply them.
+        // This happens infrequently.
+        // ****
+        //
+        // try_next_message() is a simple pointer check. If there's no message, it returns None instantly,
+        // so it won't mess up the 8kHz timing.
+        if let Some(wait_result) = ctx.fast_config_subscriber.try_next_message()
+            && let WaitResult::Message(fast_config_item) = wait_result
+        {
+            ctx.flight_controller.adjust_pid_gains(fast_config_item);
+        }
     }
 
     Ok(())

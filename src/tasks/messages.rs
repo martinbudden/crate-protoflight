@@ -38,9 +38,9 @@ const _: () = assert!(core::mem::size_of::<FailsafeMessage>() == 24);
 pub struct GyroPidMessage {
     pub orientation: UnitQuaternionf32,
     pub motor_commands: Vector4f32,
-    pub acc: Vector3f32,
+    pub acc_mps2: Vector3f32,
     pub gyro_rps: Vector3f32,
-    pub gyro_rps_unfiltered: Vector3f32,
+    pub gyro_unfiltered_rps: Vector3f32,
     pub pid_errors_p: [f32; Self::RPY_AXIS_COUNT],
     pub pid_errors_i: [f32; Self::RPY_AXIS_COUNT],
     pub pid_errors_d: [f32; Self::RP_AXIS_COUNT],
@@ -62,9 +62,9 @@ impl GyroPidMessage {
         Self {
             orientation: UnitQuaternionf32::ONE,
             motor_commands: Vector4f32::new(0.0, 0.0, 0.0, 0.0),
-            acc: Vector3f32::new(0.0, 0.0, 0.0),
+            acc_mps2: Vector3f32::new(0.0, 0.0, 0.0),
             gyro_rps: Vector3f32::new(0.0, 0.0, 0.0),
-            gyro_rps_unfiltered: Vector3f32::new(0.0, 0.0, 0.0),
+            gyro_unfiltered_rps: Vector3f32::new(0.0, 0.0, 0.0),
             pid_errors_p: [0f32; Self::RPY_AXIS_COUNT],
             pid_errors_i: [0f32; Self::RPY_AXIS_COUNT],
             pid_errors_d: [0f32; Self::RP_AXIS_COUNT],
