@@ -6,15 +6,6 @@ An NMEA 0183 sentence always follows a strict pattern:
 4. Concludes with a `\r\n`
 */
 
-#[allow(unused)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum NmeaEvent {
-    NoEvent,
-    Start,
-    PayloadByte(u8),
-    Complete,
-}
-
 /// `NmeaState` knows about:
 /// 1. $
 /// 2. payload
@@ -41,91 +32,68 @@ enum NmeaState {
     WaitingForLf,
 }
 
-#[allow(unused)]
 impl NmeaState {
-    fn on_data_received(&mut self, data: u8) -> NmeaEvent {
-        // '$' always starts a new NMEA sentence, regardless of the
-        // current parser state.
+    fn on_data_received(&mut self, data: u8, payload_buf: &mut [u8], payload_size: &mut usize) -> bool {
+        // '$' always starts a new NMEA sentence, regardless of the current parser state.
         if data == b'$' {
+            *payload_size = 0;
             *self = Self::InPayload { calculated_checksum: 0 };
-
-            return NmeaEvent::Start;
+            return false;
         }
 
-        match *self {
-            Self::WaitingForStart => {
-                if data == b'$' {
-                    *self = Self::InPayload { calculated_checksum: 0 };
+        let mut complete = false;
 
-                    NmeaEvent::Start
-                } else {
-                    NmeaEvent::NoEvent
-                }
-            }
-
+        *self = match *self {
+            Self::WaitingForStart => Self::WaitingForStart,
             Self::InPayload { mut calculated_checksum } => {
                 if data == b'*' {
-                    *self = Self::WaitingForChecksum1 { calculated_checksum };
-
-                    NmeaEvent::NoEvent
+                    Self::WaitingForChecksum1 { calculated_checksum }
                 } else if data.is_ascii_graphic() || data == b' ' {
-                    calculated_checksum ^= data;
-
-                    *self = Self::InPayload { calculated_checksum };
-
-                    NmeaEvent::PayloadByte(data)
+                    if *payload_size >= payload_buf.len() {
+                        // Payload overflow: discard the sentence.
+                        *payload_size = 0;
+                        Self::WaitingForStart
+                    } else {
+                        calculated_checksum ^= data;
+                        payload_buf[*payload_size] = data;
+                        *payload_size += 1;
+                        Self::InPayload { calculated_checksum }
+                    }
                 } else {
-                    *self = Self::WaitingForStart;
-                    NmeaEvent::NoEvent
+                    *payload_size = 0;
+                    Self::WaitingForStart
                 }
             }
-
             Self::WaitingForChecksum1 { calculated_checksum } => {
                 if let Some(val) = Self::parse_hex_digit(data) {
-                    *self = Self::WaitingForChecksum2 { calculated_checksum, received_checksum_high: val };
+                    Self::WaitingForChecksum2 { calculated_checksum, received_checksum_high: val }
                 } else {
-                    *self = Self::WaitingForStart;
+                    Self::WaitingForStart
                 }
-
-                NmeaEvent::NoEvent
             }
-
             Self::WaitingForChecksum2 { calculated_checksum, received_checksum_high } => {
                 if let Some(val) = Self::parse_hex_digit(data) {
                     let received_checksum = (received_checksum_high << 4) | val;
-
-                    if calculated_checksum == received_checksum {
-                        *self = Self::WaitingForCr;
-                    } else {
-                        *self = Self::WaitingForStart;
-                    }
+                    if calculated_checksum == received_checksum { Self::WaitingForCr } else { Self::WaitingForStart }
                 } else {
-                    *self = Self::WaitingForStart;
+                    Self::WaitingForStart
                 }
-
-                NmeaEvent::NoEvent
             }
-
             Self::WaitingForCr => {
                 if data == b'\r' {
-                    *self = Self::WaitingForLf;
+                    Self::WaitingForLf
                 } else {
-                    *self = Self::WaitingForStart;
+                    Self::WaitingForStart
                 }
-
-                NmeaEvent::NoEvent
             }
-
             Self::WaitingForLf => {
                 if data == b'\n' {
-                    *self = Self::WaitingForStart;
-                    NmeaEvent::Complete
-                } else {
-                    *self = Self::WaitingForStart;
-                    NmeaEvent::NoEvent
+                    complete = true;
                 }
+                Self::WaitingForStart
             }
-        }
+        };
+        complete
     }
 
     const fn parse_hex_digit(byte: u8) -> Option<u8> {
@@ -140,14 +108,14 @@ impl NmeaState {
 
 /// `NmeaParser` knows about:
 /// 1. the payload buffer
-/// 2. the payload index
+/// 2. the payload length
 /// 3. buffer overflow
 /// 4. whether a complete sentence is available.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NmeaParser {
     state: NmeaState,
     payload_buf: [u8; Self::BUFFER_SIZE],
-    payload_index: usize,
+    payload_size: usize,
     complete: bool,
 }
 
@@ -167,41 +135,25 @@ impl NmeaParser {
         Self {
             state: NmeaState::WaitingForStart,
             payload_buf: [0u8; Self::BUFFER_SIZE],
-            payload_index: 0,
+            payload_size: 0,
             complete: false,
         }
     }
 
-    pub fn on_data_received(&mut self, data: u8) -> bool {
-        // A new byte means that the previously completed sentence
-        // has been consumed/expired.
-        self.complete = false;
-
-        match self.state.on_data_received(data) {
-            NmeaEvent::NoEvent => {}
-
-            NmeaEvent::Start => {
-                self.payload_index = 0;
-            }
-            NmeaEvent::PayloadByte(byte) => {
-                if self.payload_index >= self.payload_buf.len() {
-                    // Payload is too long. Discard the sentence.
-                    self.state = NmeaState::WaitingForStart;
-                    self.payload_index = 0;
-                } else {
-                    self.payload_buf[self.payload_index] = byte;
-                    self.payload_index += 1;
-                }
-            }
-            NmeaEvent::Complete => {
-                self.complete = true;
-            }
-        }
+    fn on_data_received_for_test(&mut self, data: u8) -> bool {
+        // A new byte means that the previously completed sentence has been consumed/expired.
+        self.complete = self.state.on_data_received(data, &mut self.payload_buf, &mut self.payload_size);
         self.complete
     }
 
+    pub fn on_data_received(&mut self, data: u8) -> Option<&[u8]> {
+        // A new byte means that the previously completed sentence has been consumed/expired.
+        self.complete = self.state.on_data_received(data, &mut self.payload_buf, &mut self.payload_size);
+        if self.complete { Some(&self.payload_buf[..self.payload_size]) } else { None }
+    }
+
     pub fn payload(&self) -> Option<&[u8]> {
-        if self.complete { Some(&self.payload_buf[..self.payload_index]) } else { None }
+        if self.complete { Some(&self.payload_buf[..self.payload_size]) } else { None }
     }
 }
 
@@ -249,7 +201,7 @@ impl Parse {
         Some(val)
     }
 
-    /// Parses a decimal fixed-point value without allocation.
+    /// Parses a decimal fixed-point value.
     ///
     /// `scale` specifies the number of units per whole number, and must be a
     /// positive power of ten. For example:
@@ -345,8 +297,7 @@ impl Parse {
             _ => return None,
         };
 
-        // Find the decimal point separating degrees/minutes from the
-        // fractional part.
+        // Find the decimal point separating degrees/minutes from the fractional part.
         let decimal_pos = value.iter().position(|&b| b == b'.')?;
 
         // There must be either:
@@ -362,47 +313,38 @@ impl Parse {
 
         // Parse degrees.
         let mut degrees = 0u32;
-
         for &byte in &value[..minute_start] {
             let digit = byte.checked_sub(b'0')?;
-
             if digit > 9 {
                 return None;
             }
-
             degrees = degrees.checked_mul(10)?.checked_add(u32::from(digit))?;
         }
 
         // Parse integer minutes.
         let minute_tens = value[minute_start].checked_sub(b'0')?;
-
         let minute_units = value[minute_start + 1].checked_sub(b'0')?;
-
         if minute_tens > 9 || minute_units > 9 {
             return None;
         }
 
         let minutes = u32::from(minute_tens) * 10 + u32::from(minute_units);
-
         // Minutes must be in [0, 60).
         if minutes >= 60 {
             return None;
         }
 
         // Parse fractional minutes, normalizing to 1/10000 minute.
-        //
-        // NMEA normally provides four decimal places, but accepting fewer
-        // is harmless. Additional digits are deliberately truncated.
+        // NMEA normally provides four decimal places, but accepting fewer is harmless.
+        // Additional digits are deliberately truncated.
         let mut fractional = 0u32;
         let mut fractional_digits = 0;
 
         for &byte in &value[decimal_pos + 1..] {
             let digit = byte.checked_sub(b'0')?;
-
             if digit > 9 {
                 return None;
             }
-
             if fractional_digits < 4 {
                 fractional = fractional * 10 + u32::from(digit);
                 fractional_digits += 1;
@@ -419,8 +361,7 @@ impl Parse {
 
         // Convert minutes to degrees × 1e7:
         //
-        // minutes_x1e4 * 1e7 / (60 * 1e4)
-        // = minutes_x1e4 * 500 / 3
+        // minutes_x1e4 * 1e7 / (60 * 1e4) = minutes_x1e4 * 500 / 3
         //
         // Add 1 before division to round to nearest integer.
         let minute_degrees_x1e7 = minutes_x1e4.checked_mul(50)?.checked_add(1)? / 3;
@@ -432,8 +373,7 @@ impl Parse {
         if negative { result.checked_neg() } else { Some(result) }
     }
 
-    /// Parses an NMEA UTC time (`hhmmss` or `hhmmss.ss`) into milliseconds
-    /// since midnight.
+    /// Parses an NMEA UTC time (`hhmmss` or `hhmmss.ss`) into milliseconds since midnight.
     ///
     /// Fractional seconds beyond millisecond precision are truncated.
     pub fn nmea_time(bytes: &[u8]) -> Option<u32> {
@@ -553,22 +493,22 @@ mod tests {
     fn valid_sentence_is_accepted() {
         let sentence = b"$GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30*70\r\n";
         let mut parser = NmeaParser::new();
-        let mut complete = false;
+        let mut option = None;
         for &byte in sentence {
-            complete = parser.on_data_received(byte);
+            option = parser.on_data_received(byte);
         }
-        assert!(complete);
-        assert_eq!(
-            parser.payload(),
-            Some(b"GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30".as_slice())
-        );
+        assert!(option.is_some());
+        assert_eq!(option, Some(b"GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30".as_slice()));
+        if let Some(slice) = option {
+            assert_eq!(slice, b"GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30".as_slice())
+        }
     }
     #[test]
     fn invalid_checksum_is_rejected() {
         let sentence = b"$GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30*71\r\n";
         let mut parser = NmeaParser::new();
         for &byte in sentence {
-            assert!(!parser.on_data_received(byte));
+            assert!(!parser.on_data_received_for_test(byte));
         }
         assert_eq!(parser.payload(), None);
     }
@@ -577,7 +517,7 @@ mod tests {
         let sentence = b"$GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30*7G\r\n";
         let mut parser = NmeaParser::new();
         for &byte in sentence {
-            assert!(!parser.on_data_received(byte));
+            assert!(!parser.on_data_received_for_test(byte));
         }
         assert_eq!(parser.payload(), None);
     }
@@ -586,7 +526,7 @@ mod tests {
         let sentence = b"$GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30*70\r";
         let mut parser = NmeaParser::new();
         for &byte in sentence {
-            assert!(!parser.on_data_received(byte));
+            assert!(!parser.on_data_received_for_test(byte));
         }
         assert_eq!(parser.payload(), None);
     }
@@ -595,7 +535,7 @@ mod tests {
         let sentence = b"$GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30*70\n";
         let mut parser = NmeaParser::new();
         for &byte in sentence {
-            assert!(!parser.on_data_received(byte));
+            assert!(!parser.on_data_received_for_test(byte));
         }
         assert_eq!(parser.payload(), None);
     }
@@ -606,7 +546,7 @@ mod tests {
         let mut parser = NmeaParser::new();
         let mut complete_count = 0;
         for &byte in sentence1.iter().chain(sentence2) {
-            if parser.on_data_received(byte) {
+            if parser.on_data_received_for_test(byte) {
                 complete_count += 1;
                 assert_eq!(
                     parser.payload(),
@@ -622,7 +562,7 @@ mod tests {
         let sentence = b"$GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30*70\r\n";
         let mut parser = NmeaParser::new();
         for &byte in garbage.iter().chain(sentence) {
-            _ = parser.on_data_received(byte);
+            _ = parser.on_data_received_for_test(byte);
         }
         assert_eq!(
             parser.payload(),
@@ -635,7 +575,7 @@ mod tests {
         let valid = b"$GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30*70\r\n";
         let mut parser = NmeaParser::new();
         for &byte in invalid.iter().chain(valid) {
-            _ = parser.on_data_received(byte);
+            _ = parser.on_data_received_for_test(byte);
         }
         assert_eq!(
             parser.payload(),
@@ -655,7 +595,7 @@ mod tests {
         let mut complete_count = 0;
 
         for &byte in corrupt_prefix.iter().chain(valid) {
-            if parser.on_data_received(byte) {
+            if parser.on_data_received_for_test(byte) {
                 complete_count += 1;
             }
         }
@@ -671,13 +611,13 @@ mod tests {
     fn payload_overflow_is_rejected() {
         let mut parser = NmeaParser::new();
         // Start a sentence.
-        assert!(!parser.on_data_received(b'$'));
+        assert!(!parser.on_data_received_for_test(b'$'));
         // Fill the payload buffer exactly.
         for _ in 0..NmeaParser::BUFFER_SIZE {
-            assert!(!parser.on_data_received(b'A'));
+            assert!(!parser.on_data_received_for_test(b'A'));
         }
         // One more payload byte must cause the sentence to be rejected.
-        assert!(!parser.on_data_received(b'B'));
+        assert!(!parser.on_data_received_for_test(b'B'));
         assert_eq!(parser.payload(), None);
     }
     #[test]
@@ -685,15 +625,15 @@ mod tests {
         let valid = b"$GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30*70\r\n";
         let mut parser = NmeaParser::new();
         // Start a sentence and deliberately overflow the payload buffer.
-        assert!(!parser.on_data_received(b'$'));
+        assert!(!parser.on_data_received_for_test(b'$'));
         for _ in 0..NmeaParser::BUFFER_SIZE {
-            assert!(!parser.on_data_received(b'A'));
+            assert!(!parser.on_data_received_for_test(b'A'));
         }
-        assert!(!parser.on_data_received(b'B'));
+        assert!(!parser.on_data_received_for_test(b'B'));
         // A new '$' should allow the parser to recover.
         let mut complete = false;
         for &byte in valid {
-            complete = parser.on_data_received(byte);
+            complete = parser.on_data_received_for_test(byte);
         }
         assert!(complete);
         assert_eq!(

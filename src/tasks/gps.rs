@@ -177,7 +177,7 @@ async fn initialize(uart_tx: &mut GpsUartTx) {
 
 fn process_gps_event(gps_data: &mut GpsSolution, gps_status: &mut GpsStatus, event: GpsParserEvent<'_>) {
     match event {
-        GpsParserEvent::NmeaComplete(record) => match NmeaRecordType::from_record(record) {
+        GpsParserEvent::NmeaMessage(record) => match NmeaRecordType::from_record(record) {
             Some(NmeaRecordType::Gga) => {
                 if let Some(gga) = NmeaGga::parse(record) {
                     gps_data.amend_with_nmea_gga(gga);
@@ -279,7 +279,7 @@ mod tests {
         let mut gps = GpsSolution::default();
         let mut gps_status = GpsStatus::default();
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaComplete(record));
+        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaMessage(record));
 
         //assert_eq!(gps.time_of_week_ms, 45_519_000);
         assert_eq!(gps.latitude_degrees_x1e7, 481_173_000);
@@ -321,7 +321,7 @@ mod tests {
         let mut gps = GpsSolution::default();
         let mut gps_status = GpsStatus::default();
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaComplete(record));
+        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaMessage(record));
 
         /*assert_eq!(gps.time_of_day_ms, /* expected */);
         assert_eq!(gps.latitude_degrees_x1e7, /* expected */);
@@ -336,7 +336,7 @@ mod tests {
         let mut gps = GpsSolution::default();
         let mut gps_status = GpsStatus::default();
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaComplete(record));
+        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaMessage(record));
 
         /*assert_eq!(
             gps.dilution_of_precision_positional,
@@ -348,7 +348,7 @@ mod tests {
         let mut gps = GpsSolution::default();
         let mut gps_status = GpsStatus::default();
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaComplete(b"GPXXX,something"));
+        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaMessage(b"GPXXX,something"));
 
         assert_eq!(gps, GpsSolution::default());
     }

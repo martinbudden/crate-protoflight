@@ -1,10 +1,10 @@
-use super::{GpsProvider, UbxMessage, UbxParser, nmea::NmeaParser};
+use super::{GpsProvider, UbxMessage, nmea::NmeaParser, ubx::UbxParser};
 
 //
 #[allow(unused)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GpsParserEvent<'a> {
-    NmeaComplete(&'a [u8]),
+    NmeaMessage(&'a [u8]),
     UbxMessage(UbxMessage<'a>),
 }
 
@@ -37,13 +37,7 @@ impl GpsParser {
 impl GpsParser {
     pub fn on_data_received(&mut self, data: u8) -> Option<GpsParserEvent<'_>> {
         match self {
-            Self::Nmea(parser) => {
-                if parser.on_data_received(data) {
-                    parser.payload().map(GpsParserEvent::NmeaComplete)
-                } else {
-                    None
-                }
-            }
+            Self::Nmea(parser) => parser.on_data_received(data).map(GpsParserEvent::NmeaMessage),
             Self::Ubx(parser) => parser.on_data_received(data).map(GpsParserEvent::UbxMessage),
             Self::NoParser => None,
         }
@@ -97,7 +91,7 @@ mod tests {
                         assert_eq!(message.id, 0x02);
                         assert_eq!(message.payload, &payload);
                     }
-                    GpsParserEvent::NmeaComplete(_) => {
+                    GpsParserEvent::NmeaMessage(_) => {
                         panic!("expected UBX message event");
                     }
                 }
@@ -113,16 +107,16 @@ mod tests {
         for &byte in record {
             if let Some(event) = parser.on_data_received(byte) {
                 match event {
-                    GpsParserEvent::NmeaComplete(payload) => {
+                    GpsParserEvent::NmeaMessage(payload) => {
                         assert_eq!(payload, b"GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,");
                     }
                     GpsParserEvent::UbxMessage(_) => {
-                        panic!("expected NMEA complete event");
+                        panic!("expected NMEA message event");
                     }
                 }
                 return;
             }
         }
-        panic!("expected NMEA complete event");
+        panic!("expected NMEA message event");
     }
 }

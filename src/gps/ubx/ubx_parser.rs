@@ -18,68 +18,119 @@ impl<'a> UbxMessage<'a> {
 
 #[allow(unused)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum UbxState {
+pub(crate) enum UbxState {
     #[default]
     WaitingForSync1,
     WaitingForSync2,
     Class,
     Id,
     LengthLow,
-    LengthHigh,
-    Payload,
+    LengthHigh(u8),
+    Payload(usize),
     ChecksumA,
-    ChecksumB,
+    ChecksumB(u8),
+}
+
+impl UbxState {
+    pub const SYNC_BYTE_1: u8 = 0xB5;
+    pub const SYNC_BYTE_2: u8 = 0x62;
+
+    pub fn on_data_received(&mut self, packet: &mut UbxPacket, byte: u8) -> bool {
+        let mut complete = false;
+
+        *self = match *self {
+            Self::WaitingForSync1 => {
+                if byte == Self::SYNC_BYTE_1 {
+                    Self::WaitingForSync2
+                } else {
+                    Self::WaitingForSync1
+                }
+            }
+            Self::WaitingForSync2 => {
+                if byte == Self::SYNC_BYTE_2 {
+                    Self::Class
+                } else if byte == Self::SYNC_BYTE_1 {
+                    // Stay here so a repeated sync byte can begin a frame.
+                    Self::WaitingForSync2
+                } else {
+                    Self::WaitingForSync1
+                }
+            }
+            Self::Class => {
+                packet.class = byte;
+                packet.checksum_a = byte;
+                packet.checksum_b = byte;
+                Self::Id
+            }
+            Self::Id => {
+                packet.id = byte;
+                packet.update_checksum(byte);
+                Self::LengthLow
+            }
+            Self::LengthLow => {
+                packet.update_checksum(byte);
+                Self::LengthHigh(byte)
+            }
+            Self::LengthHigh(length_low) => {
+                packet.payload_length = u16::from_le_bytes([length_low, byte]) as usize;
+                packet.update_checksum(byte);
+                if packet.payload_length > UbxPacket::MAX_PAYLOAD_SIZE {
+                    Self::WaitingForSync1
+                } else if packet.payload_length == 0 {
+                    Self::ChecksumA
+                } else {
+                    Self::Payload(0)
+                }
+            }
+            Self::Payload(mut payload_index) => {
+                packet.payload[payload_index] = byte;
+                payload_index += 1;
+                packet.update_checksum(byte);
+                if payload_index == packet.payload_length { Self::ChecksumA } else { Self::Payload(payload_index) }
+            }
+            Self::ChecksumA => Self::ChecksumB(byte),
+            Self::ChecksumB(received_checksum_a) => {
+                if received_checksum_a == packet.checksum_a && byte == packet.checksum_b {
+                    complete = true;
+                }
+                Self::WaitingForSync1
+            }
+        };
+
+        complete
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UbxParser {
-    state: UbxState,
-
+pub struct UbxPacket {
     class: u8,
     id: u8,
     payload_length: usize,
-    payload_index: usize,
 
     payload: [u8; Self::MAX_PAYLOAD_SIZE],
 
     checksum_a: u8,
     checksum_b: u8,
-    received_checksum_a: u8,
 }
 
-impl Default for UbxParser {
+impl Default for UbxPacket {
     fn default() -> Self {
         Self::new()
     }
 }
 
 #[allow(unused)]
-impl UbxParser {
+impl UbxPacket {
     pub const MAX_PAYLOAD_SIZE: usize = 256;
-    pub const SYNC_BYTE_1: u8 = 0xB5;
-    pub const SYNC_BYTE_2: u8 = 0x62;
 
     pub const fn new() -> Self {
-        Self {
-            state: UbxState::WaitingForSync1,
-            class: 0,
-            id: 0,
-            payload_length: 0,
-            payload_index: 0,
-            payload: [0; Self::MAX_PAYLOAD_SIZE],
-            checksum_a: 0,
-            checksum_b: 0,
-            received_checksum_a: 0,
-        }
+        Self { class: 0, id: 0, payload_length: 0, payload: [0; Self::MAX_PAYLOAD_SIZE], checksum_a: 0, checksum_b: 0 }
     }
 
     fn reset(&mut self) {
-        self.state = UbxState::WaitingForSync1;
         self.payload_length = 0;
-        self.payload_index = 0;
         self.checksum_a = 0;
         self.checksum_b = 0;
-        self.received_checksum_a = 0;
     }
 
     #[inline]
@@ -88,90 +139,40 @@ impl UbxParser {
         self.checksum_b = self.checksum_b.wrapping_add(self.checksum_a);
     }
 
+    pub fn try_ubx_message(&self) -> Option<UbxMessage<'_>> {
+        UbxMessage::new_from_u8_class(self.class, self.id, &self.payload[..self.payload_length])
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UbxParser {
+    state: UbxState,
+    packet: UbxPacket,
+}
+
+impl Default for UbxParser {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl UbxParser {
+    pub const MAX_PAYLOAD_SIZE: usize = 256;
+
+    pub const fn new() -> Self {
+        Self { state: UbxState::WaitingForSync1, packet: UbxPacket::new() }
+    }
+
+    fn reset(&mut self) {
+        self.state = UbxState::WaitingForSync1;
+        self.packet.reset();
+    }
+}
+
+#[allow(unused)]
+impl UbxParser {
     pub fn on_data_received(&mut self, byte: u8) -> Option<UbxMessage<'_>> {
-        let mut complete = false;
-
-        self.state = match core::mem::take(&mut self.state) {
-            UbxState::WaitingForSync1 => {
-                if byte == Self::SYNC_BYTE_1 {
-                    UbxState::WaitingForSync2
-                } else {
-                    UbxState::WaitingForSync1
-                }
-            }
-
-            UbxState::WaitingForSync2 => {
-                if byte == Self::SYNC_BYTE_2 {
-                    UbxState::Class
-                } else if byte == Self::SYNC_BYTE_1 {
-                    // Stay here so a repeated sync byte can begin a frame.
-                    UbxState::WaitingForSync2
-                } else {
-                    UbxState::WaitingForSync1
-                }
-            }
-
-            UbxState::Class => {
-                self.class = byte;
-                self.checksum_a = byte;
-                self.checksum_b = self.checksum_a;
-                UbxState::Id
-            }
-
-            UbxState::Id => {
-                self.id = byte;
-                self.update_checksum(byte);
-                UbxState::LengthLow
-            }
-
-            UbxState::LengthLow => {
-                self.payload_length = usize::from(byte);
-                self.update_checksum(byte);
-                UbxState::LengthHigh
-            }
-
-            UbxState::LengthHigh => {
-                self.payload_length |= usize::from(byte) << 8;
-                self.update_checksum(byte);
-
-                if self.payload_length > Self::MAX_PAYLOAD_SIZE {
-                    UbxState::WaitingForSync1
-                } else if self.payload_length == 0 {
-                    UbxState::ChecksumA
-                } else {
-                    self.payload_index = 0;
-                    UbxState::Payload
-                }
-            }
-
-            UbxState::Payload => {
-                self.payload[self.payload_index] = byte;
-                self.payload_index += 1;
-                self.update_checksum(byte);
-
-                if self.payload_index == self.payload_length { UbxState::ChecksumA } else { UbxState::Payload }
-            }
-
-            UbxState::ChecksumA => {
-                self.received_checksum_a = byte;
-                UbxState::ChecksumB
-            }
-
-            UbxState::ChecksumB => {
-                if self.received_checksum_a == self.checksum_a && byte == self.checksum_b {
-                    complete = true;
-                    UbxState::WaitingForSync1
-                } else {
-                    UbxState::WaitingForSync1
-                }
-            }
-        };
-
-        if complete {
-            UbxMessage::new_from_u8_class(self.class, self.id, &self.payload[..self.payload_length])
-        } else {
-            None
-        }
+        if self.state.on_data_received(&mut self.packet, byte) { self.packet.try_ubx_message() } else { None }
     }
 }
 
@@ -265,7 +266,7 @@ mod tests {
     }
     #[test]
     fn oversized_payload_is_rejected() {
-        let payload_length = UbxParser::MAX_PAYLOAD_SIZE + 1;
+        let payload_length = UbxPacket::MAX_PAYLOAD_SIZE + 1;
 
         let length_bytes = payload_length.to_le_bytes();
 
@@ -285,7 +286,7 @@ mod tests {
     #[test]
     fn oversized_payload_is_rejected_and_parser_recovers() {
         #[allow(clippy::cast_possible_truncation)]
-        let length_bytes = (UbxParser::MAX_PAYLOAD_SIZE as u16 + 1).to_le_bytes();
+        let length_bytes = (UbxPacket::MAX_PAYLOAD_SIZE as u16 + 1).to_le_bytes();
         let oversized_frame_start = [0xB5, 0x62, 0x01, 0x02, length_bytes[0], length_bytes[1]];
         let good_frame = [0xB5, 0x62, 0x01, 0x02, 0x03, 0x00, 0x11, 0x22, 0x33, 0x6C, 0xCC];
         let mut parser = UbxParser::new();

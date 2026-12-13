@@ -1,9 +1,10 @@
 macro_rules! make_frame {
     () => {
         pub fn make_frame(self) -> [u8; Self::FRAME_LEN] {
+            use super::ubx_parser::UbxState;
             let mut frame = [0u8; Self::FRAME_LEN];
 
-            frame[0..4].copy_from_slice(&[UbxParser::SYNC_BYTE_1, UbxParser::SYNC_BYTE_2, Self::CLASS as u8, Self::ID]);
+            frame[0..4].copy_from_slice(&[UbxState::SYNC_BYTE_1, UbxState::SYNC_BYTE_2, Self::CLASS as u8, Self::ID]);
 
             frame[4..6].copy_from_slice(&Self::PAYLOAD_LEN_U16.to_le_bytes());
 
