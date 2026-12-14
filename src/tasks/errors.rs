@@ -42,6 +42,9 @@ pub enum TaskInitError {
     RangefinderSubscriberFailed,
 
     RxInitFailed,
+    SdCardVolumeNotAvailable,
+    OpenBlackboxDirectoryFailed,
+    OpenBlackboxLogFailed,
 }
 
 impl TaskInitError {
@@ -90,6 +93,10 @@ impl TaskInitError {
             Self::RangefinderSubscriberFailed => "RangefinderSubscriberFailed",
 
             Self::RxInitFailed => "RxInitFailed",
+
+            Self::SdCardVolumeNotAvailable => "SdCardVolumeNotAvailable",
+            Self::OpenBlackboxDirectoryFailed => "OpenBlackboxDirectoryFailed",
+            Self::OpenBlackboxLogFailed => "OpenBlackboxLogFailed",
         }
     }
 }

@@ -45,19 +45,22 @@ impl GpsParser {
 }
 
 #[cfg(test)]
-mod tests {
-    #![allow(clippy::panic)]
-
+mod tests_traits {
     use super::*;
-    use crate::gps::ubx::UbxClassId;
-
-    fn _is_normal<T: Sized + Send + Sync + Unpin>() {}
     fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
 
     #[test]
     fn normal_types() {
         is_full::<GpsParser>();
     }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::panic)]
+
+    use super::*;
+    use crate::gps::ubx::UbxClassId;
     fn make_ubx_frame(class: u8, id: u8, payload: &[u8]) -> Vec<u8> {
         #[allow(clippy::cast_possible_truncation)]
         let payload_len = (payload.len() as u16).to_le_bytes();

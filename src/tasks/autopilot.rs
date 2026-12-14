@@ -15,8 +15,8 @@ use static_cell::StaticCell;
 
 use crate::{
     autopilot::Autopilot,
-    flight::RxMessage,
     tasks::{
+        RxMessage,
         errors::TaskInitError,
         failsafe::{FailsafeMessageReceiver, FailsafeState, failsafe_message_receiver},
         gyro_pid::{GyroPidReceiver, IMU_INTEGRAL_SIGNAL, gyro_pid_receiver},
@@ -35,9 +35,9 @@ use sensor_fusion::KalmanFilterZWithSensorsf32;
 use crate::tasks::barometer::{BarometerSubscriber, barometer_subscriber};
 
 #[cfg(feature = "gps")]
-use crate::{
-    gps::GpsMessage,
-    tasks::gps::{GpsSubscriber, gps_subscriber},
+use crate::tasks::{
+    GpsMessage,
+    gps::{GpsSubscriber, gps_subscriber},
 };
 
 #[cfg(feature = "optical_flow")]

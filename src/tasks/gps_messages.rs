@@ -1,8 +1,6 @@
 use vqm::Vector3f32;
 
-use crate::gps::{Geodetic, GeographicCoordinate};
-
-use super::{GpsSolution, GpsSolutionAbridged, GpsStatus};
+use crate::gps::{Geodetic, GeographicCoordinate, GpsSolution, GpsStatus};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "host", derive(derive_more::Display))]

@@ -1,10 +1,9 @@
 use super::{
     AntiGravity, DMaxConfig, FlightModeConfig, ItermRelaxConfig, Tpa, VehicleControl,
-    rx_message::RcControls,
     vehicle_controller::{VehicleControlInitializing, VehicleController},
 };
+use crate::{config::FastConfigItem, tasks::RcControls};
 
-use crate::config::FastConfigItem;
 #[cfg(feature = "debug")]
 use crate::tasks::{DebugMode, GLOBAL_DEBUG};
 

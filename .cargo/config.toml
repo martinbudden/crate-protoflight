@@ -198,6 +198,20 @@ build-madflight = [
     #"rp2350,libm,autopilot,barometer,battery,blackbox,msp,osd,rpm_filters,rtt-debug"
 ]
 
+build-omnibus = [
+    "build",
+    "--target", "thumbv7em-none-eabihf",
+    "--no-default-features",
+    "--features", "libm,airb_omnibus_f4,autopilot"
+]
+
+build-omnibus-sd = [
+    "build",
+    "--target", "thumbv7em-none-eabihf",
+    "--no-default-features",
+    "--features", "libm,airb_omnibus_f4_sd,autopilot"
+]
+
 build-openfc-lite = [
     "build",
     "--target", "thumbv8m.main-none-eabihf",

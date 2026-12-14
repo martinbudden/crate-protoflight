@@ -17,9 +17,9 @@ use {crate::tasks::ImuIntegralMessage, embassy_sync::signal::Signal, sensor_fusi
 use crate::{
     boards::targets::BoardImu,
     config::{FastConfigSubscriber, fast_config_subscriber},
-    flight::{FilterAccGyro, FlightController, ImuFilterBank, ImuFilterBankConfig, RcControls, VehicleControl},
+    flight::{FilterAccGyro, FlightController, ImuFilterBank, ImuFilterBankConfig, VehicleControl},
     tasks::{
-        GyroPidMessage, SetpointMessage,
+        GyroPidMessage, RcControls, SetpointMessage,
         errors::TaskInitError,
         motor_mixer::MOTOR_MIXER_SIGNAL,
         rx::{RxMessageReceiver, rx_message_receiver},

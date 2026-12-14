@@ -10,9 +10,9 @@ use super::{
 use crate::{
     config::GLOBAL_CONFIG,
     display::{Display, DisplayPortLayer, DisplayPortMutex},
-    flight::{ArmingFlags, RxMessage},
+    flight::ArmingFlags,
     osd::{Osd, OsdDrawContext, OsdElements, OsdState},
-    tasks::errors::TaskInitError,
+    tasks::{RxMessage, errors::TaskInitError},
 };
 
 #[cfg(feature = "optical_flow")]

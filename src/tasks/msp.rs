@@ -16,9 +16,9 @@ use crate::tasks::barometer::{BarometerSubscriber, barometer_subscriber};
 use crate::tasks::battery::{BatterySubscriber, battery_subscriber};
 
 #[cfg(feature = "gps")]
-use crate::{
-    gps::GpsMessage,
-    tasks::gps::{GpsSubscriber, gps_subscriber},
+use crate::tasks::{
+    GpsMessage,
+    gps::{GpsSubscriber, gps_subscriber},
 };
 
 #[cfg(feature = "magnetometer")]

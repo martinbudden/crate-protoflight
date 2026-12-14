@@ -15,9 +15,9 @@ pub use global_config::{config_publisher, fast_config_publisher};
 
 #[allow(unused)]
 pub use failsafe::{FailsafeConfig, FailsafeProcedure, FailsafeSwitchMode};
-pub use global_config::GLOBAL_CONFIG;
 pub use global_config::{ConfigItem, ConfigPublisher, ConfigSubscriber, config_subscriber};
 pub use global_config::{FastConfigItem, FastConfigPublisher, FastConfigSubscriber, fast_config_subscriber};
+pub use global_config::{GLOBAL_CONFIG, GlobalConfig};
 pub use imu_config::ImuConfig;
 pub use pid_process_config::PidProcessConfig;
 pub use rc_controls_config::RcControlsConfig;

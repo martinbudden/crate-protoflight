@@ -11,13 +11,13 @@ use crate::{
     boards::{GpsUartRx, GpsUartTx},
     config::GLOBAL_CONFIG,
     gps::{
-        Geodetic, GpsMessage, GpsParser, GpsParserEvent, GpsProvider, GpsSolution, GpsStatus, GpsYawHeadingMessage,
+        Geodetic, GpsParser, GpsParserEvent, GpsProvider, GpsSolution, GpsStatus,
         nmea::{NmeaGga, NmeaGsa, NmeaRecordType, NmeaRmc},
         ubx::{
             UbxAckId, UbxCfgId, UbxCfgNav5, UbxCfgPms, UbxCfgRate, UbxClassId, UbxMonId, UbxNavDop, UbxNavId, UbxNavPvt,
         },
     },
-    tasks::errors::TaskInitError,
+    tasks::{GpsMessage, GpsYawHeadingMessage, errors::TaskInitError},
 };
 
 static GPS_CTX: StaticCell<GpsContext> = StaticCell::new();

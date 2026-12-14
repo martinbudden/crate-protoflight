@@ -746,7 +746,7 @@ impl Msp {
 
         if src.bytes_remaining() >= 1 {
             // sample_rate specified, so use it directly
-            config.sample_rate = src.read_u8().min(1);
+            config.sample_rate = src.read_u8().max(1);
         } else {
             // sample_rate not specified in MSP, so calculate it from old p_ratio
             _ = p_ratio;
@@ -874,14 +874,11 @@ impl Msp {
     #[allow(unused)]
     async fn set_sensor_config(src: &mut StreamBufReader<'_>, publisher: &ConfigPublisher) -> MspResult {
         // Check if enough data is even present before locking anything
-        if src.bytes_remaining() < 1 {
+        if src.bytes_remaining() < 3 {
             return MspResult::Error;
         }
         _ = src.read_u8(); // acc hardware
 
-        if src.bytes_remaining() < 3 {
-            return MspResult::Error;
-        }
         let mut global_config = GLOBAL_CONFIG.lock().await;
 
         let barometer_type = src.read_u8();

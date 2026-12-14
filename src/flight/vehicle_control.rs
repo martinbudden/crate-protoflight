@@ -1,4 +1,5 @@
-use super::{rx_message::RcControls, vehicle_controller::VehicleController};
+use super::vehicle_controller::VehicleController;
+use crate::tasks::RcControls;
 use simple_bitset::BitSet64;
 use vqm::{UnitQuaternionf32, Vector3f32, Vector4f32};
 

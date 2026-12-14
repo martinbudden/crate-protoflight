@@ -44,7 +44,7 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
     // ======================================================
 
     // The lock is held until all the task contexts have been initialized.
-    // This is perfectly fine since no tasks have been spawned yet, so nothing will be blocked.
+    // This is perfectly fine since no tasks are spawned until all contexts are initialized, so nothing will be blocked.
     let config = GLOBAL_CONFIG.lock().await;
 
     // ======================================================
@@ -138,43 +138,11 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
         .usb_sender
         .zip(board.usb_receiver)
         .map(|(usb_sender, usb_receiver)| tasks::msp::init(usb_sender, usb_receiver));
-    #[cfg(feature = "blackbox")]
-    let blackbox_writer_ctx = tasks::blackbox_writer::init(board.sdcard_volume);
 
     #[cfg(feature = "blackbox")]
-    let blackbox_encoder_ctx = {
-        // Temporary changes to blackbox config for debugging.
-        use blackbox_logger::FieldSelect;
-        let mut blackbox_config = config.blackbox;
-        blackbox_config.fields_disabled_mask = FieldSelect::PID_STERM_ROLL
-        | FieldSelect::PID_STERM_PITCH
-        | FieldSelect::PID_STERM_YAW
-        | FieldSelect::PID_KTERM
-        //| FieldSelect::PID
-        | FieldSelect::RSSI
-        //| FieldSelect::SETPOINT
-        //| FieldSelect::GYRO_UNFILTERED
-        //| FieldSelect::MOTOR_RPM
-        | FieldSelect::BATTERY_VOLTAGE
-        | FieldSelect::BATTERY_CURRENT
-        | FieldSelect::BAROMETER
-        | FieldSelect::RANGEFINDER
-        | FieldSelect::ATTITUDE
-        //| FieldSelect::ACCELEROMETER
-        //| FieldSelect::GYRO
-        //| FieldSelect::RC_COMMANDS
-        //| FieldSelect::MOTOR
-        | FieldSelect::MAGNETOMETER;
-        //config.huffman_compress = true;
-        tasks::blackbox_encoder::init(
-            blackbox_config,
-            &config.motor,
-            &config.battery_profiles[config.system.active_battery_profile as usize],
-            config.current_sensor_adc,
-            config.pid_process.pid_process_denom,
-            gyro_sample_rate_hz,
-        )
-    };
+    let blackbox_writer_ctx = tasks::blackbox_writer::init(board.sdcard_volume);
+    #[cfg(feature = "blackbox")]
+    let blackbox_encoder_ctx = { tasks::blackbox_encoder::init(&config, gyro_sample_rate_hz) };
 
     #[cfg(feature = "autopilot")]
     let autopilot_ctx = tasks::autopilot::init();
@@ -241,7 +209,7 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
     #[cfg(feature = "blackbox")]
     {
         // The blackbox_encoder runs on the realtime executor, the blackbox_writer runs on the background executor.
-        if let Some(blackbox_writer_ctx) = blackbox_writer_ctx
+        if let Ok(blackbox_writer_ctx) = blackbox_writer_ctx
             && let Ok(blackbox_encoder_task) = tasks::blackbox_encoder::run(blackbox_encoder_ctx?)
             && let Ok(blackbox_writer_task) = tasks::blackbox_writer::run(blackbox_writer_ctx)
         {

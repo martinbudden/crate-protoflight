@@ -3,10 +3,7 @@
 use radio_controllers::RcMode;
 use vqm::UnitQuaternionf32;
 
-use crate::{
-    flight::{RcControls, RxMessage},
-    tasks::FailsafeState,
-};
+use crate::tasks::{FailsafeState, RcControls, RxMessage};
 
 #[cfg(not(any(feature = "gps", feature = "optical_flow")))]
 pub type KalmanState = sensor_fusion::KalmanStateZ;

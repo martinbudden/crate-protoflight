@@ -3,13 +3,11 @@
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel, pubsub::WaitResult};
 
 use blackbox_logger::{
-    Blackbox, BlackboxConfig, BlackboxDateTime, BlackboxMainData, BlackboxSlowData, BlackboxSysInfo, LoggerState,
-    SliceEncoder,
+    Blackbox, BlackboxDateTime, BlackboxMainData, BlackboxSlowData, BlackboxSysInfo, LoggerState, SliceEncoder,
 };
-use motor_mixers::MotorConfig;
 
 use crate::{
-    battery_sensors::{BatteryProfile, CurrentSensorAdcConfig},
+    config::GlobalConfig,
     tasks::{
         GyroPidMessage, SetpointMessage,
         errors::TaskInitError,
@@ -29,8 +27,11 @@ use crate::tasks::GLOBAL_DEBUG;
 #[cfg(feature = "gps")]
 use {
     crate::{
-        gps::{GpsMessage, GpsSolution},
-        tasks::gps::{GpsSubscriber, gps_subscriber},
+        gps::GpsSolution,
+        tasks::{
+            GpsMessage,
+            gps::{GpsSubscriber, gps_subscriber},
+        },
     },
     blackbox_logger::BlackboxGpsData,
 };
@@ -69,33 +70,57 @@ pub static BLACKBOX_WRITE_QUEUE: Channel<CriticalSectionRawMutex, BlackboxWriteM
     Channel::new();
 
 pub fn init(
-    blackbox_config: BlackboxConfig,
-    motor_config: &MotorConfig,
-    battery_profile: &BatteryProfile,
-    current_sensor_adc: CurrentSensorAdcConfig,
-    pid_process_denom: u8,
+    config: &GlobalConfig,
     gyro_sample_rate_hz: u32,
 ) -> Result<&'static mut BlackboxEncoderContext, TaskInitError> {
-    // TODO: derive blackbox sys info from config.
+    // Temporary changes to blackbox config for debugging.
+    use blackbox_logger::FieldSelect;
+    let mut blackbox_config = config.blackbox;
+    blackbox_config.fields_disabled_mask = FieldSelect::PID_STERM_ROLL
+        | FieldSelect::PID_STERM_PITCH
+        | FieldSelect::PID_STERM_YAW
+        | FieldSelect::PID_KTERM
+        //| FieldSelect::PID
+        | FieldSelect::RSSI
+        //| FieldSelect::SETPOINT
+        //| FieldSelect::GYRO_UNFILTERED
+        //| FieldSelect::MOTOR_RPM
+        | FieldSelect::BATTERY_VOLTAGE
+        | FieldSelect::BATTERY_CURRENT
+        | FieldSelect::BAROMETER
+        | FieldSelect::RANGEFINDER
+        | FieldSelect::ATTITUDE
+        //| FieldSelect::ACCELEROMETER
+        //| FieldSelect::GYRO
+        //| FieldSelect::RC_COMMANDS
+        //| FieldSelect::MOTOR
+        | FieldSelect::MAGNETOMETER;
+    //config.huffman_compress = true;
+
+    let battery_profile = &config.battery_profiles[config.system.active_battery_profile as usize];
+    let gyro_scale: u32 = 1.0_f32.to_bits();
+    // Derive blackbox sys info from config.
     let sys_info = BlackboxSysInfo {
-        features: 541_130_760,
-        gyro_scale: 0x3f80_0000,
+        features: config.features.flags(),
+        // IEEE-754 single-precision floating-point representation of 1.0.
+        gyro_scale,
         looptime_us: 1_000_000 / gyro_sample_rate_hz, // 125us = 8kHz gyro/pid loop
         gyro_sync_denom: 1,                           // this is hardcoded to 1.
-        pid_process_denom: u16::from(pid_process_denom),
+        pid_process_denom: u16::from(config.pid_process.pid_process_denom),
         acc_1g: BlackboxEncoderContext::ACC_1G,
+        // TODO: set blackbox motor outputs, currently hardcoded to Dshot values.
         motor_output_min: 48,
         motor_output_max: 2047,
         vbat_scale: 0,
         vbat_min_cell_voltage: battery_profile.min_cell_voltage_v_x100,
         vbat_warning_cell_voltage: battery_profile.warning_cell_voltage_v_x100,
         vbat_max_cell_voltage: battery_profile.max_cell_voltage_v_x100,
-        current_sensor_scale: current_sensor_adc.scale,
-        current_sensor_offset: current_sensor_adc.offset_ma,
+        current_sensor_scale: config.current_sensor_adc.scale,
+        current_sensor_offset: config.current_sensor_adc.offset_ma,
         date_time: BlackboxDateTime::new(),
-        motor_pole_count: motor_config.motor_pole_count,
-        motor_max_throttle: motor_config.max_throttle,
-        motor_kv: motor_config.kv,
+        motor_pole_count: config.motor.motor_pole_count,
+        motor_max_throttle: config.motor.max_throttle,
+        motor_kv: config.motor.kv,
     };
 
     // NRVO (Named Return Value Optimization) ensures blackbox is created in place and not copied.

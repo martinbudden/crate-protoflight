@@ -2,7 +2,7 @@
 
 use vqm::UnitQuaternionf32;
 
-use crate::flight::{ArmingFlags, RxMessage};
+use crate::{flight::ArmingFlags, tasks::RxMessage};
 
 #[cfg(feature = "battery")]
 use crate::battery_sensors::BatteryMessage;

@@ -11,7 +11,10 @@ use embassy_futures::yield_now;
 use static_cell::StaticCell;
 
 use crate::boards::SdCardVolume;
-use crate::tasks::blackbox_encoder::{BLACKBOX_WRITE_QUEUE, BlackboxWriteMessage};
+use crate::tasks::{
+    TaskInitError,
+    blackbox_encoder::{BLACKBOX_WRITE_QUEUE, BlackboxWriteMessage},
+};
 
 /// Type alias for the persistent SD card Directory.
 #[cfg(all(not(feature = "host"), feature = "sdcard"))]
@@ -61,12 +64,12 @@ static BLACKBOX_WRITER_CTX: StaticCell<BlackboxWriterContext> = StaticCell::new(
 /// Attempts to create the blackbox writer context.
 /// Returns `None` if the hardware or filesystem fails to mount.
 #[cfg(all(not(feature = "host"), feature = "sdcard"))]
-pub fn init(volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriterContext> {
+pub fn init(volume: Option<SdCardVolume>) -> Result<&'static mut BlackboxWriterContext, TaskInitError> {
     let volume = match volume {
         Some(v) => v,
         None => {
             log::error!("BLACKBOX: SD card volume not available.");
-            return None;
+            return Err(TaskInitError::SdCardVolumeNotAvailable);
         }
     };
     // Open the root directory directly out of the 'static volume
@@ -74,7 +77,7 @@ pub fn init(volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriterC
         Ok(dir) => dir,
         Err(e) => {
             log::error!("BLACKBOX: Root directory initialization failed: {e:?}");
-            return None;
+            return Err(TaskInitError::OpenBlackboxDirectoryFailed);
         }
     };
 
@@ -88,7 +91,7 @@ pub fn init(volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriterC
         Ok(f) => f,
         Err(e) => {
             log::error!("BLACKBOX: File creation failed: {e:?}");
-            return None;
+            return Err(TaskInitError::OpenBlackboxLogFailed);
         }
     };
 
@@ -100,11 +103,11 @@ pub fn init(volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriterC
         sector_idx: 0,
     };
 
-    Some(BLACKBOX_WRITER_CTX.init(ctx))
+    Ok(BLACKBOX_WRITER_CTX.init(ctx))
 }
 
 #[cfg(all(not(feature = "host"), not(feature = "sdcard")))]
-pub fn init(_volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriterContext> {
+pub fn init(_volume: Option<SdCardVolume>) -> Result<&'static mut BlackboxWriterContext, TaskInitError> {
     let ctx = BlackboxWriterContext {
         volume: (),
         root_dir: (),
@@ -113,11 +116,11 @@ pub fn init(_volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriter
         sector_idx: 0,
     };
 
-    Some(BLACKBOX_WRITER_CTX.init(ctx))
+    Ok(BLACKBOX_WRITER_CTX.init(ctx))
 }
 
 #[cfg(feature = "host")]
-pub fn init(_volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriterContext> {
+pub fn init(_volume: Option<SdCardVolume>) -> Result<&'static mut BlackboxWriterContext, TaskInitError> {
     use std::fs::OpenOptions;
 
     log::info!("BLACKBOX: Running on host environment. Target file: blackbox_log.bbl");
@@ -127,7 +130,7 @@ pub fn init(_volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriter
         Ok(f) => f,
         Err(e) => {
             log::error!("BLACKBOX HOST ERR: Failed to open/create 'blackbox_log.bbl': {e:?}");
-            return None;
+            return Err(TaskInitError::OpenBlackboxLogFailed);
         }
     };
 
@@ -139,7 +142,7 @@ pub fn init(_volume: Option<SdCardVolume>) -> Option<&'static mut BlackboxWriter
         sector_idx: 0,
     };
 
-    Some(BLACKBOX_WRITER_CTX.init(ctx))
+    Ok(BLACKBOX_WRITER_CTX.init(ctx))
 }
 
 #[embassy_executor::task]

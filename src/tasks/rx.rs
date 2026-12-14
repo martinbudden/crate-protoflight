@@ -16,9 +16,9 @@ use crate::{
         ConfigItem, ConfigPublisher, ConfigSubscriber, FastConfigPublisher, RxConfig, config_publisher,
         config_subscriber, fast_config_publisher,
     },
-    flight::{RcAdjustments, RxMessage},
+    flight::RcAdjustments,
     tasks::{
-        FailsafeMessage, FailsafeState, RxStatusMessage,
+        FailsafeMessage, FailsafeState, RxMessage, RxStatusMessage,
         errors::TaskInitError,
         failsafe::{FailsafeMessageReceiver, failsafe_message_receiver},
     },
