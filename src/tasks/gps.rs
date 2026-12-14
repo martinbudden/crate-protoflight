@@ -11,7 +11,7 @@ use crate::{
     boards::{GpsUartRx, GpsUartTx},
     config::GLOBAL_CONFIG,
     gps::{
-        Geodetic, GpsParser, GpsParserEvent, GpsProvider, GpsSolution, GpsStatus,
+        Geodetic, GpsEvent, GpsParser, GpsProvider, GpsSolution, GpsStatus,
         nmea::{NmeaGga, NmeaGsa, NmeaRecordType, NmeaRmc},
         ubx::{
             UbxAckId, UbxCfgId, UbxCfgNav5, UbxCfgPms, UbxCfgRate, UbxClassId, UbxMonId, UbxNavDop, UbxNavId, UbxNavPvt,
@@ -175,9 +175,9 @@ async fn initialize(uart_tx: &mut GpsUartTx) {
     }
 }
 
-fn process_gps_event(gps_data: &mut GpsSolution, gps_status: &mut GpsStatus, event: GpsParserEvent<'_>) {
+fn process_gps_event(gps_data: &mut GpsSolution, gps_status: &mut GpsStatus, event: GpsEvent<'_>) {
     match event {
-        GpsParserEvent::NmeaMessage(record) => match NmeaRecordType::from_record(record) {
+        GpsEvent::NmeaMessage(record) => match NmeaRecordType::from_record(record) {
             Some(NmeaRecordType::Gga) => {
                 if let Some(gga) = NmeaGga::parse(record) {
                     gps_data.amend_with_nmea_gga(gga);
@@ -199,7 +199,7 @@ fn process_gps_event(gps_data: &mut GpsSolution, gps_status: &mut GpsStatus, eve
             None => {}
         },
 
-        GpsParserEvent::UbxMessage(message) => match message.class {
+        GpsEvent::UbxMessage(message) => match message.class {
             UbxClassId::Nav => match message.id {
                 UbxNavId::PVT => {
                     if let Some(nav_pvt) = UbxNavPvt::parse(message.payload) {
@@ -279,7 +279,7 @@ mod tests {
         let mut gps = GpsSolution::default();
         let mut gps_status = GpsStatus::default();
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaMessage(record));
+        process_gps_event(&mut gps, &mut gps_status, GpsEvent::NmeaMessage(record));
 
         //assert_eq!(gps.time_of_week_ms, 45_519_000);
         assert_eq!(gps.latitude_degrees_x1e7, 481_173_000);
@@ -298,7 +298,7 @@ mod tests {
 
         let message = UbxMessage { class: UbxClassId::Nav, id: 0x07, payload: &payload };
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::UbxMessage(message));
+        process_gps_event(&mut gps, &mut gps_status, GpsEvent::UbxMessage(message));
 
         assert_eq!(gps.time_of_week_ms, 45_296_789);
         assert_eq!(gps.longitude_degrees_x1e7, -12_345_678);
@@ -321,7 +321,7 @@ mod tests {
         let mut gps = GpsSolution::default();
         let mut gps_status = GpsStatus::default();
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaMessage(record));
+        process_gps_event(&mut gps, &mut gps_status, GpsEvent::NmeaMessage(record));
 
         /*assert_eq!(gps.time_of_day_ms, /* expected */);
         assert_eq!(gps.latitude_degrees_x1e7, /* expected */);
@@ -336,7 +336,7 @@ mod tests {
         let mut gps = GpsSolution::default();
         let mut gps_status = GpsStatus::default();
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaMessage(record));
+        process_gps_event(&mut gps, &mut gps_status, GpsEvent::NmeaMessage(record));
 
         /*assert_eq!(
             gps.dilution_of_precision_positional,
@@ -348,7 +348,7 @@ mod tests {
         let mut gps = GpsSolution::default();
         let mut gps_status = GpsStatus::default();
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::NmeaMessage(b"GPXXX,something"));
+        process_gps_event(&mut gps, &mut gps_status, GpsEvent::NmeaMessage(b"GPXXX,something"));
 
         assert_eq!(gps, GpsSolution::default());
     }
@@ -359,7 +359,7 @@ mod tests {
 
         let message = UbxMessage { class: UbxClassId::Nav, id: 0x99, payload: &[] };
 
-        process_gps_event(&mut gps, &mut gps_status, GpsParserEvent::UbxMessage(message));
+        process_gps_event(&mut gps, &mut gps_status, GpsEvent::UbxMessage(message));
 
         assert_eq!(gps, GpsSolution::default());
     }

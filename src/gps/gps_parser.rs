@@ -3,7 +3,7 @@ use super::{GpsProvider, UbxMessage, nmea::NmeaParser, ubx::UbxParser};
 //
 #[allow(unused)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum GpsParserEvent<'a> {
+pub enum GpsEvent<'a> {
     NmeaMessage(&'a [u8]),
     UbxMessage(UbxMessage<'a>),
 }
@@ -35,10 +35,10 @@ impl GpsParser {
 }
 
 impl GpsParser {
-    pub fn on_data_received(&mut self, data: u8) -> Option<GpsParserEvent<'_>> {
+    pub fn on_data_received(&mut self, data: u8) -> Option<GpsEvent<'_>> {
         match self {
-            Self::Nmea(parser) => parser.on_data_received(data).map(GpsParserEvent::NmeaMessage),
-            Self::Ubx(parser) => parser.on_data_received(data).map(GpsParserEvent::UbxMessage),
+            Self::Nmea(parser) => parser.on_data_received(data).map(GpsEvent::NmeaMessage),
+            Self::Ubx(parser) => parser.on_data_received(data).map(GpsEvent::UbxMessage),
             Self::NoParser => None,
         }
     }
@@ -89,12 +89,12 @@ mod tests {
         for byte in frame {
             if let Some(event) = parser.on_data_received(byte) {
                 match event {
-                    GpsParserEvent::UbxMessage(message) => {
+                    GpsEvent::UbxMessage(message) => {
                         assert_eq!(message.class, UbxClassId::Nav);
                         assert_eq!(message.id, 0x02);
                         assert_eq!(message.payload, &payload);
                     }
-                    GpsParserEvent::NmeaMessage(_) => {
+                    GpsEvent::NmeaMessage(_) => {
                         panic!("expected UBX message event");
                     }
                 }
@@ -110,10 +110,10 @@ mod tests {
         for &byte in record {
             if let Some(event) = parser.on_data_received(byte) {
                 match event {
-                    GpsParserEvent::NmeaMessage(payload) => {
+                    GpsEvent::NmeaMessage(payload) => {
                         assert_eq!(payload, b"GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,");
                     }
-                    GpsParserEvent::UbxMessage(_) => {
+                    GpsEvent::UbxMessage(_) => {
                         panic!("expected NMEA message event");
                     }
                 }
