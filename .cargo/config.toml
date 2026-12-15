@@ -1,7 +1,22 @@
+# Note the RP2040 uses thumbv6m and the RP2350 uses thumbv8m.
+# RP2040: thumbv6m-none-eabi (Cortex-M0+, ARMv6-M, Soft Float)
+# RP2350: thumbv8m.main-none-eabihf (Cortex-M33, ARMv8-M, Hard Float)
+
 [build]
 # Automatically compile for the RP2350 core when running generic 'cargo build'
 #target = "thumbv8m.main-none-eabihf"
 
+
+# -----------------------------------------------------------------------------
+# Configuration for Cortex-M0plus
+# Devices like: RP2040
+# -----------------------------------------------------------------------------
+[target."thumbv6m-none-eabi"]
+runner = "probe-rs run --chip RP2040"
+rustflags = [
+    "-C", "target-cpu=cortex-m0plus",
+    "-C", "link-arg=-Tlink.x", # Ensures the cortex-m-rt linker script is used
+]
 
 # -----------------------------------------------------------------------------
 # Configuration for Cortex-M4F / Cortex-M7F (Single-Precision FPUs)

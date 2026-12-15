@@ -12,8 +12,7 @@ description = "Protoflight flight controller."
 keywords = ["flight", "no-std"]
 categories = [
     "embedded",
-    "mathematics",
-    "no-std",
+    "no-std::no-alloc",
     "science::robotics",
     "aerospace::drones",
 ]
@@ -322,7 +321,7 @@ cyw43-pio = { version = "0.10.0", optional = true }
 # Panic handler that logs panic messages over defmt before halting
 panic-probe = { version = "1.0.0", features = ["print-defmt"], optional = true } 
 
-# stm32f4 specific
+# stm32 specific
 embassy-stm32 = { version = "0.6.0", default-features = false, optional = true }
 
 # eps32 specific
