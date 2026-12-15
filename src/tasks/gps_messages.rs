@@ -22,6 +22,7 @@ impl GpsYawHeadingMessage {
     }
 }
 
+#[allow(unused)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum GpsMessage {
@@ -33,6 +34,7 @@ pub enum GpsMessage {
 }
 
 impl GpsMessage {
+    #[allow(unused)]
     /// Converts `GpsSolution` velocity in `i16` cmps to `f32` mps.
     pub fn from_gps_solution(gps_solution: &GpsSolution, initial_time_of_week_ms: u32, home: &Geodetic) -> GpsMessage {
         const CMPS_TO_MPS: f32 = 0.01;
@@ -54,6 +56,7 @@ impl GpsMessage {
         GpsMessage::PositionVelocity(time_us, position_m, velocity_mps)
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;

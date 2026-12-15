@@ -1,5 +1,3 @@
-#![cfg(feature = "barometer")]
-
 use super::{BarometerCommon, BarometerDevice, BarometerI2cError, SharedI2cBus};
 
 use embassy_time::{Duration, Instant, Timer};

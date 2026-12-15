@@ -101,9 +101,11 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
     // Initialize the task contexts.
     // ======================================================
 
-    // TODO: when available: let gyro_sample_rate_hz = board.imu.preferred_sample_rate_hz();
-    let gyro_sample_rate_hz = 8000;
+    let gyro_sample_rate_hz = board.imu.preferred_sample_rate_hz();
+    #[cfg(feature = "blackbox")]
     let blackbox_sample_denominator = u32::from(config.blackbox.sample_rate);
+    #[cfg(not(feature = "blackbox"))]
+    let blackbox_sample_denominator = 1;
     #[rustfmt::skip]
     let gyro_pid_ctx = tasks::gyro_pid::init(
         board.imu,

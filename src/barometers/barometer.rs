@@ -1,3 +1,5 @@
+#[allow(unused)]
+use crate::barometer_sensors::{};
 use crate::barometer_sensors::{
     BarometerBmp280, BarometerDevice, BarometerDps310, BarometerI2cError, BarometerMock, SharedI2cBus,
 };

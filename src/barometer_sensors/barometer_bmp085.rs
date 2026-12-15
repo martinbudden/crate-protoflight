@@ -1,5 +1,3 @@
-#![cfg(feature = "barometer")]
-
 use embassy_time::Instant;
 
 use crate::{

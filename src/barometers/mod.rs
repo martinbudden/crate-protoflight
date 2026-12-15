@@ -5,7 +5,7 @@ mod barometer_message;
 mod config;
 
 pub use barometer::{Barometer, BarometerType};
+#[allow(unused)]
 pub use barometer_message::BarometerMessage;
-
-#[cfg(feature = "barometer")]
+#[allow(unused)]
 pub use config::BarometerConfig;

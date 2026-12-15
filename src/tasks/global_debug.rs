@@ -19,6 +19,7 @@ macro_rules! debug_set_mode {
 use core::sync::atomic::{AtomicI16, AtomicU8, Ordering};
 
 /// `GLOBAL_DEBUG` is a global static protected by using atomic values.
+#[allow(unused)]
 pub static GLOBAL_DEBUG: GlobalDebug = GlobalDebug::new();
 
 /// A lock-free, atomic version debug structure.
@@ -28,6 +29,7 @@ pub struct GlobalDebug {
     pub values: [AtomicI16; Self::COUNT],
 }
 
+#[allow(unused)]
 impl GlobalDebug {
     pub const COUNT: usize = 8;
     #[allow(unused)]
@@ -52,14 +54,13 @@ impl GlobalDebug {
     }
 }
 
+#[allow(unused)]
 impl GlobalDebug {
     /// Sets the debug mode.
-    #[allow(unused)]
     pub fn set_mode(&self, mode: DebugMode) {
         self.mode.store(mode as u8, Ordering::Relaxed);
     }
 
-    #[allow(unused)]
     pub fn set_mode_u8(&self, mode: u8) {
         self.mode.store(mode, Ordering::Relaxed);
     }
