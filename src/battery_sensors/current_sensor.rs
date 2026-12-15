@@ -1,11 +1,13 @@
 #[cfg(feature = "serde")]
 use ::serde::{Deserialize, Serialize};
+#[cfg(feature = "postcard")]
+use postcard::experimental::max_size::MaxSize;
 #[cfg(feature = "storage")]
-use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
+use sequential_storage::map::PostcardValue;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 pub struct CurrentSensorAdcConfig {
     /// scale the current sensor output voltage to milliamps. Value in mV/10A.
     pub scale: i16,
@@ -44,7 +46,7 @@ impl CurrentSensorAdcConfig {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 pub struct CurrentSensorVirtualConfig {
     /// scale the throttle to centiamps, using a thrust linearization function.
     pub scale: i16,
@@ -68,7 +70,7 @@ impl CurrentSensorVirtualConfig {
 
 #[allow(unused)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[repr(u8)]
 pub enum CurrentMeterSource {
@@ -104,7 +106,7 @@ impl CurrentMeterSource {
 #[allow(unused)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 pub enum CurrentSensorType {
     #[default]
     Virtual,
@@ -141,8 +143,10 @@ mod test_traits {
     fn is_full_eq<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + Eq + PartialEq>() {}
     #[cfg(feature = "serde")]
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
+    #[cfg(feature = "postcard")]
+    fn is_postcard<T: MaxSize>() {}
     #[cfg(feature = "storage")]
-    fn is_storage<T: MaxSize + for<'a> PostcardValue<'a>>() {}
+    fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
     fn normal_types() {
@@ -158,6 +162,14 @@ mod test_traits {
         is_serde::<CurrentSensorVirtualConfig>();
         is_serde::<CurrentMeterSource>();
         is_serde::<CurrentSensorType>();
+    }
+    #[cfg(feature = "postcard")]
+    #[test]
+    fn postcard_types() {
+        is_postcard::<CurrentSensorAdcConfig>();
+        is_postcard::<CurrentSensorVirtualConfig>();
+        is_postcard::<CurrentMeterSource>();
+        is_postcard::<CurrentSensorType>();
     }
     #[cfg(feature = "storage")]
     #[test]

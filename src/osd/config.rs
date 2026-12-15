@@ -2,8 +2,10 @@
 
 #[cfg(feature = "serde")]
 use ::serde::{Deserialize, Serialize};
+#[cfg(feature = "postcard")]
+use postcard::experimental::max_size::MaxSize;
 #[cfg(feature = "storage")]
-use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
+use sequential_storage::map::PostcardValue;
 
 use crate::{
     display::{DisplayPortBackground, DisplayPortDeviceType},
@@ -12,7 +14,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 pub struct OsdConfig {
     pub profile: [[u8; Osd::PROFILE_COUNT]; Osd::PROFILE_NAME_LENGTH + 2], // extra byte for zero terminator and extra byte to even-align
     pub rc_channels: [i8; Osd::RC_CHANNELS_COUNT],                         // RC channel values to display, -1 if none
@@ -130,7 +132,7 @@ impl OsdConfig {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 pub struct OsdStatsConfig {
     pub total_flights: u32,
     pub total_time_s: u32,
@@ -164,7 +166,7 @@ impl OsdStatsConfig {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 /// Osd Elements configuration array: 2 bits for type, 2 bits for profile, 6 bits for y, 6 bits for x.
 pub struct OsdElementsConfig {
     pub positions: [u16; OsdElements::COUNT],
@@ -187,7 +189,7 @@ impl OsdElementsConfig {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 pub struct PilotConfig {
     pub craft_name: FixedBuf<{ PilotConfig::MAX_NAME_LENGTH }>,
     pub pilot_name: FixedBuf<{ PilotConfig::MAX_NAME_LENGTH }>,
@@ -223,8 +225,10 @@ mod tests {
     fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
     #[cfg(feature = "serde")]
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
+    #[cfg(feature = "postcard")]
+    fn is_postcard<T: MaxSize>() {}
     #[cfg(feature = "storage")]
-    fn is_storage<T: MaxSize + for<'a> PostcardValue<'a>>() {}
+    fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
     fn normal_types() {
@@ -240,6 +244,14 @@ mod tests {
         is_serde::<OsdStatsConfig>();
         is_serde::<OsdElementsConfig>();
         is_serde::<PilotConfig>();
+    }
+    #[cfg(feature = "postcard")]
+    #[test]
+    fn postcard_types() {
+        is_postcard::<OsdConfig>();
+        is_postcard::<OsdStatsConfig>();
+        is_postcard::<OsdElementsConfig>();
+        is_postcard::<PilotConfig>();
     }
     #[cfg(feature = "storage")]
     #[test]

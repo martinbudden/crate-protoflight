@@ -1,7 +1,9 @@
 #[cfg(feature = "serde")]
 use ::serde::{Deserialize, Serialize};
+#[cfg(feature = "postcard")]
+use postcard::experimental::max_size::MaxSize;
 #[cfg(feature = "storage")]
-use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
+use sequential_storage::map::PostcardValue;
 
 #[cfg(feature = "rpm_filters")]
 use motor_mixers::{RpmNotchFilterBank, RpmNotchFilterBankConfig, RpmNotchFilters};
@@ -11,7 +13,7 @@ use vqm::Vector3f32;
 /// Configuration data for the IMU filters bank.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 pub struct ImuFilterBankConfig {
     pub acc_lpf_hz: u16,
     pub gyro_lpf1_hz: u16,
@@ -188,14 +190,18 @@ mod tests {
     fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
     #[cfg(feature = "serde")]
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
+    #[cfg(feature = "postcard")]
+    fn is_postcard<T: MaxSize>() {}
     #[cfg(feature = "storage")]
-    fn is_storage<T: MaxSize + for<'a> PostcardValue<'a>>() {}
+    fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
     fn normal_types() {
         is_full::<ImuFilterBankConfig>();
         #[cfg(feature = "serde")]
         is_serde::<ImuFilterBankConfig>();
+        #[cfg(feature = "postcard")]
+        is_postcard::<ImuFilterBankConfig>();
         #[cfg(feature = "storage")]
         is_storage::<ImuFilterBankConfig>();
         is_full::<ImuFilterBank>();
