@@ -1,3 +1,5 @@
+pub struct Nvs;
+
 pub struct NvsKey {}
 
 #[allow(unused)]
@@ -35,7 +37,10 @@ impl NvsKey {
     pub const GYRO_CONFIG: u16 = 0x0424;
     pub const DYNAMIC_IDLE_CONTROLLER_CONFIG: u16 = 0x0428;
 
-    pub const RATES: u16 = 0x0500; // note jump of 4 to allow storage of 4 rates profiles
+    pub const RATES0: u16 = 0x0500; // note jump of 4 to allow storage of 4 rates profiles
+    pub const RATES1: u16 = 0x0501; // note jump of 4 to allow storage of 4 rates profiles
+    pub const RATES2: u16 = 0x0502; // note jump of 4 to allow storage of 4 rates profiles
+    pub const RATES3: u16 = 0x0503; // note jump of 4 to allow storage of 4 rates profiles
 
     pub const OSD_CONFIG: u16 = 0x0600;
 
@@ -65,4 +70,5 @@ impl NvsKey {
     pub const PILOT_CONFIG: u16 = 0x0717;
     pub const OSD_ELEMENTS_CONFIG: u16 = 0x0718;
     pub const OSD_STATS_CONFIG: u16 = 0x0719;
+    pub const SYSTEM_CONFIG: u16 = 0x0720;
 }

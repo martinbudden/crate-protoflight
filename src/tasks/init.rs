@@ -37,7 +37,7 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
     // ======================================================
 
     #[cfg(feature = "serde")]
-    crate::non_volatile_storage::load_global_configs().await;
+    crate::non_volatile_storage::Nvs::load_global_configs().await;
 
     // ======================================================
     // Lock the GLOBAL_CONFIGs.

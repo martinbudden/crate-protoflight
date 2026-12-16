@@ -5,9 +5,9 @@
 #[macro_use]
 mod macros;
 
-mod nvs;
+mod nvs_flash_lsa;
 mod nvs_hardware;
 mod nvs_keys;
+mod nvs_sequential;
 
-#[allow(unused)]
-pub use nvs_hardware::{init_flash_driver, load_global_configs, store_global_configs};
+pub use nvs_keys::Nvs;

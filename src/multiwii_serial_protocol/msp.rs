@@ -26,9 +26,6 @@ use crate::optical_flow_sensors::OpticalFlowType;
 #[cfg(feature = "rangefinder")]
 use crate::rangefinder_sensors::RangefinderType;
 
-#[cfg(feature = "serde")]
-use crate::non_volatile_storage::store_global_configs;
-
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum MspResult {
     Ack = 1,
@@ -102,7 +99,11 @@ impl Msp {
 #[cfg(feature = "serde")]
 impl Msp {
     async fn write_to_nvs() -> MspResult {
-        if store_global_configs().await.is_ok() { MspResult::Ack } else { MspResult::Error }
+        if crate::non_volatile_storage::Nvs::store_global_configs().await.is_ok() {
+            MspResult::Ack
+        } else {
+            MspResult::Error
+        }
     }
 }
 
