@@ -1,9 +1,9 @@
-#![cfg(feature = "serde")]
+#![cfg(all(feature = "serde", feature = "storage"))]
 
-#[cfg(feature = "storage")]
+use super::nvs_keys::NvsKey as Key;
+
 use embedded_storage_async::nor_flash::NorFlash;
 
-#[cfg(feature = "storage")]
 use sequential_storage::{
     cache::{Cache, CacheImpl},
     map::{MapConfig, MapStorage},
@@ -12,60 +12,6 @@ use sequential_storage::{
 #[allow(unused)]
 const FLASH_SIZE_BYTES: u32 = 4 * 1024 * 1024;
 
-struct Key {}
-
-#[allow(unused)]
-impl Key {
-    const PID_PROFILE_INDEX: u16 = 0x0001;
-    const RATE_PROFILE_INDEX: u16 = 0x0002;
-    const ACC_CALIBRATION_STATE: u16 = 0x0003;
-    const GYRO_CALIBRATION_STATE: u16 = 0x0004;
-
-    const MOTOR_MIXER_TYPE: u16 = 0x0005;
-
-    const ACC_OFFSET: u16 = 0x0200;
-    const GYRO_OFFSET: u16 = 0x0201;
-    const MAC_ADDRESS: u16 = 0x0202;
-
-    const DYNAMIC_NOTCH_FILTER_CONFIG: u16 = 0x0300;
-
-    // Part of PID profile
-    // Note that keys of items in PID profile must go up in jumps of 4, since 1 key is used for each profile
-    const FLIGHT_CONTROLLER_FILTERS_CONFIG: u16 = 0x0400;
-    const DYNAMIC_IDLE_CONTROLLER_CONFIG: u16 = 0x0404;
-    const FLIGHT_CONTROLLER_FLIGHTMODE_CONFIG: u16 = 0x408;
-    const FLIGHT_CONTROLLER_TPA_CONFIG: u16 = 0x40C;
-    const FLIGHT_CONTROLLER_ANTI_GRAVITY_CONFIG: u16 = 0x0410;
-    const FLIGHT_CONTROLLER_DMAX_CONFIG: u16 = 0x0414;
-    const FLIGHT_CONTROLLER_ITERM_RELAX_CONFIG: u16 = 0x0418;
-    const FLIGHT_CONTROLLER_YAW_SPIN_RECOVERY_CONFIG: u16 = 0x041C;
-    const FLIGHT_CONTROLLER_CRASH_RECOVERY_CONFIG: u16 = 0x0420;
-    const FLIGHT_CONTROLLER_SIMPLIFIED_PID_SETTINGS: u16 = 0x0424;
-    const OSD_CONFIG: u16 = 0x0428;
-    const OSD_ELEMENTS_CONFIG: u16 = 0x042C;
-
-    const RATES: u16 = 0x0500; // note jump of 4 to allow storage of 4 rates profiles
-
-    const IMU_FILTERS_CONFIG: u16 = 0x0600;
-    const RPM_FILTERS_CONFIG: u16 = 0x0601;
-    const FAILSAFE_CONFIG: u16 = 0x0602;
-    const RX_CONFIG: u16 = 0x0603;
-    const AUTOPILOT_CONFIG: u16 = 0x604;
-    const AUTOPILOT_POSITION_CONFIG: u16 = 0x605;
-    const ALTITUDE_HOLD_CONFIG: u16 = 0x606;
-    const MOTOR_CONFIG: u16 = 0x607;
-    const MOTOR_MIXER_CONFIG: u16 = 0x0608;
-    const VTX_CONFIG: u16 = 0x0609;
-    const GPS_CONFIG: u16 = 0x060A;
-    const FLIGHT_CONTROLLER_CRASH_FLIP: u16 = 0x060B;
-    const RC_MODES_ACTIVATION_CONDITIONS: u16 = 0x060C;
-    const RC_ADJUSTMENT_RANGES: u16 = 0x060D;
-    const FEATURES_CONFIG: u16 = 0x060E;
-    const BLACKBOX_CONFIG: u16 = 0x060F;
-    const BATTERY_CONFIG: u16 = 0x0610;
-    const ARMING_CONFIG: u16 = 0x0611;
-    const BAROMETER_CONFIG: u16 = 0x612;
-}
 /*
 There are two layers of `Option`
 
@@ -85,22 +31,36 @@ fetch_item
 
 //generate_config_handlers!(crate::flight, Arming, Key::ARMING_CONFIG, 256);
 
-#[cfg(feature = "storage")]
+generate_config_handlers!(crate::config, Imu, Key::IMU_CONFIG, 256);
+
+generate_config_handlers!(motor_mixers, Mixer, Key::MIXER_CONFIG, 256);
+
+generate_config_handlers!(motor_mixers, Motor, Key::MOTOR_CONFIG, 256);
+
+generate_config_handlers!(motor_mixers, MotorDevice, Key::MOTOR_DEVICE_CONFIG, 256);
+
+generate_config_handlers!(motor_mixers, DynamicIdleController, Key::DYNAMIC_IDLE_CONTROLLER_CONFIG, 256);
+
 generate_config_handlers!(radio_controllers, Rates, Key::RATES, 256);
 
-#[cfg(all(feature = "storage", feature = "barometer"))]
+#[cfg(feature = "barometer")]
 generate_config_handlers!(crate::barometers, Barometer, Key::BAROMETER_CONFIG, 256);
 
-#[cfg(all(feature = "storage", feature = "battery"))]
+#[cfg(feature = "magnetometer")]
+generate_config_handlers!(crate::magnetometers, Magnetometer, Key::MAGNETOMETER_CONFIG, 256);
+
+#[cfg(feature = "rangefinder")]
+generate_config_handlers!(crate::rangefinder_sensors, Rangefinder, Key::RANGEFINDER_CONFIG, 256);
+
+#[cfg(feature = "battery")]
 generate_config_handlers!(crate::battery_sensors, Battery, Key::BATTERY_CONFIG, 256);
 
-#[cfg(all(feature = "storage", feature = "blackbox"))]
+#[cfg(feature = "blackbox")]
 generate_config_handlers!(blackbox_logger, Blackbox, Key::BLACKBOX_CONFIG, 256);
 
-#[cfg(all(feature = "storage", feature = "osd"))]
+#[cfg(feature = "osd")]
 generate_config_handlers!(crate::osd, Osd, Key::OSD_CONFIG, 256);
 
-#[cfg(feature = "storage")]
 pub async fn load_all_global_configs<F>(flash_driver: F) -> Result<(), sequential_storage::Error<F::Error>>
 where
     F: NorFlash,
@@ -114,11 +74,22 @@ where
 
     let mut config = GLOBAL_CONFIG.lock().await;
 
+    nvs::load_imu_config(&mut config.imu, &mut map_storage).await?;
+    nvs::load_mixer_config(&mut config.mixer, &mut map_storage).await?;
+    nvs::load_motor_config(&mut config.motor, &mut map_storage).await?;
+    nvs::load_motor_device_config(&mut config.motor_device, &mut map_storage).await?;
+    nvs::load_dynamic_idle_controller_config(&mut config.dynamic_idle_controller, &mut map_storage).await?;
     nvs::load_rates_config(&mut config.rates, &mut map_storage).await?;
     nvs::load_arming_config(&mut config.arming, &mut map_storage).await?;
 
     #[cfg(feature = "barometer")]
     nvs::load_barometer_config(&mut config.barometer, &mut map_storage).await?;
+
+    #[cfg(feature = "magnetometer")]
+    nvs::load_magnetometer_config(&mut config.magnetometer, &mut map_storage).await?;
+
+    #[cfg(feature = "rangefinder")]
+    nvs::load_rangefinder_config(&mut config.rangefinder, &mut map_storage).await?;
 
     #[cfg(feature = "battery")]
     nvs::load_battery_config(&mut config.battery, &mut map_storage).await?;
@@ -133,7 +104,6 @@ where
 }
 
 #[allow(unused)]
-#[cfg(feature = "storage")]
 pub async fn store_all_global_configs<F>(flash_driver: F) -> Result<(), sequential_storage::Error<F::Error>>
 where
     F: NorFlash,
@@ -147,11 +117,22 @@ where
 
     let config = GLOBAL_CONFIG.lock().await;
 
+    nvs::save_imu_config(&config.imu, &mut map_storage).await?;
+    nvs::save_mixer_config(&config.mixer, &mut map_storage).await?;
+    nvs::save_motor_config(&config.motor, &mut map_storage).await?;
+    nvs::save_motor_device_config(&config.motor_device, &mut map_storage).await?;
+    nvs::save_dynamic_idle_controller_config(&config.dynamic_idle_controller, &mut map_storage).await?;
     nvs::save_rates_config(&config.rates, &mut map_storage).await?;
     nvs::save_arming_config(&config.arming, &mut map_storage).await?;
 
     #[cfg(feature = "barometer")]
     nvs::save_barometer_config(&config.barometer, &mut map_storage).await?;
+
+    #[cfg(feature = "magnetometer")]
+    nvs::save_magnetometer_config(&config.magnetometer, &mut map_storage).await?;
+
+    #[cfg(feature = "rangefinder")]
+    nvs::save_rangefinder_config(&config.rangefinder, &mut map_storage).await?;
 
     #[cfg(feature = "battery")]
     nvs::save_battery_config(&config.battery, &mut map_storage).await?;
@@ -165,11 +146,9 @@ where
     Ok(())
 }
 
-#[cfg(feature = "storage")]
 use crate::flight::ArmingConfig;
 
 /// Load from NVS (Unwraps `Option`).
-#[cfg(feature = "storage")]
 pub async fn load_arming_config<F, C>(
     config: &mut ArmingConfig,
     storage: &mut MapStorage<u16, F, C>,
@@ -213,7 +192,6 @@ Some(Some(config))
     → actual stored configuration
 */
 #[allow(unused)]
-#[cfg(feature = "storage")]
 pub async fn save_arming_config<F, C>(
     config: &ArmingConfig,
     storage: &mut MapStorage<u16, F, C>,
@@ -257,7 +235,6 @@ fetch
  flash error → return error
 */
 #[allow(unused)]
-#[cfg(feature = "storage")]
 pub async fn delete_arming_config<F, C>(
     storage: &mut MapStorage<u16, F, C>,
 ) -> Result<(), sequential_storage::Error<F::Error>>
@@ -276,7 +253,7 @@ where
     Ok(())
 }
 
-#[cfg(all(test, feature = "std", feature = "storage"))]
+#[cfg(all(test, feature = "std"))]
 mod tests {
     use embedded_storage_file::{NorMemoryAsync, NorMemoryInFile};
 

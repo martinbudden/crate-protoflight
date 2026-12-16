@@ -1840,7 +1840,7 @@ checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 [[package]]
 name = "imu-sensors"
 version = "0.1.8"
-source = "git+https://github.com/martinbudden/crate-imu-sensors#80b5c479de1ad32ec71ec1fe4723957a7708dfc4"
+source = "git+https://github.com/martinbudden/crate-imu-sensors#7f5665ead6443ad9880b61c688c4475a35af4817"
 dependencies = [
  "cfg-if",
  "embassy-time",
@@ -1848,6 +1848,7 @@ dependencies = [
  "libm",
  "nalgebra",
  "postcard",
+ "sequential-storage",
  "serde",
  "vqm 0.1.22 (git+https://github.com/martinbudden/crate-vector-quaternion-matrix)",
 ]

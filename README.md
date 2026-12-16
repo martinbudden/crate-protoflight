@@ -77,10 +77,10 @@ Here's a simplified overview of the system:
 │ ENCODER  │   │ Buffer │   │ WRITER   │   │ Flash  │
 └──────────┘   ╰────────╯   └──────────┘   ╰────────╯
 
-╭───────╮   ┌──────────┐   ┌────────┐        ┌────────┐
-│  Usb  ├─▶─┤ MULTIWII ├─▶─┤ GLOBAL │        │ GLOBAL │
-│ (Vcp) ├─◀─┤ SERIAL   ├─◀─┤ CONFIG │        │ DEBUG  │
-╰───────╯   │ PROTOCOL │   └──┬───┬─┘        └────────┘
+╭───────╮   ┌──────────┐   ┌────────┐      ┌────────┐
+│  Usb  ├─▶─┤ MULTIWII ├─▶─┤ GLOBAL │      │ GLOBAL │
+│ (Vcp) ├─◀─┤ SERIAL   ├─◀─┤ CONFIG │      │ DEBUG  │
+╰───────╯   │ PROTOCOL │   └──┬───┬─┘      └────────┘
             └──────────┘      ▲   ▼
                            ╭──┴───┴───────╮
                            │ Non-Volatile │

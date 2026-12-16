@@ -5,7 +5,7 @@ use embassy_sync::{
 };
 
 use imu_sensors::ImuDeviceConfig;
-use motor_mixers::{MixerConfig, MotorConfig, MotorDeviceConfig};
+use motor_mixers::{DynamicIdleControllerConfig, MixerConfig, MotorConfig, MotorDeviceConfig};
 use radio_controllers::{RatesConfig, RcModes};
 
 use crate::{
@@ -216,6 +216,7 @@ define_configs!(
         (Mixer, mixer, MixerConfig),
         (Motor, motor, MotorConfig),
         (MotorDevice, motor_device, MotorDeviceConfig),
+        (DynamicIdleController, dynamic_idle_controller, DynamicIdleControllerConfig),
         (Tpa, tpa, TpaConfig),
         (YawSpinRecovery, yaw_spin_recovery, YawSpinRecoveryConfig),
         (CrashFlip, crash_flip, CrashFlipConfig),
