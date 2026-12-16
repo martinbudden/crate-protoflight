@@ -2,7 +2,7 @@
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -15,7 +15,7 @@ pub struct CurrentSensorAdcConfig {
     pub offset_ma: i16,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for CurrentSensorAdcConfig {}
 
 impl Default for CurrentSensorAdcConfig {
@@ -54,7 +54,7 @@ pub struct CurrentSensorVirtualConfig {
     pub offset_centi_amps: i16,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for CurrentSensorVirtualConfig {}
 
 impl Default for CurrentSensorVirtualConfig {
@@ -82,7 +82,7 @@ pub enum CurrentMeterSource {
     Msp = 4,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for CurrentMeterSource {}
 
 impl_try_from_u8!(CurrentMeterSource);
@@ -115,7 +115,7 @@ pub enum CurrentSensorType {
     Msp,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for CurrentSensorType {}
 
 impl_try_from_u8!(CurrentSensorType);
@@ -145,7 +145,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -171,7 +171,7 @@ mod test_traits {
         is_postcard::<CurrentMeterSource>();
         is_postcard::<CurrentSensorType>();
     }
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     #[test]
     fn storage_types() {
         is_storage::<CurrentSensorAdcConfig>();

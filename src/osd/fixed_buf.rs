@@ -5,7 +5,7 @@ use core::{
 
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 #[cfg(feature = "serde")]
 use serde::{
@@ -228,7 +228,7 @@ impl<'de, const N: usize> Deserialize<'de> for FixedBuf<N> {
     }
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl<const N: usize> PostcardValue<'_> for FixedBuf<N> {}
 
 #[cfg(test)]
@@ -242,7 +242,7 @@ mod tests {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -252,7 +252,7 @@ mod tests {
         is_serde::<FixedBuf<16>>();
         #[cfg(feature = "postcard")]
         is_postcard::<FixedBuf<16>>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<FixedBuf<16>>();
     }
     #[test]

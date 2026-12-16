@@ -1,6 +1,6 @@
 /// Macro to generate boilerplate non-volatile storage `load..`, `save..`, and `delete..` functions.
 #[allow(unused)]
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 #[rustfmt::skip]
 macro_rules! generate_config_handlers {
     ($location:expr, $prefix:ident, $key:expr, $buf_size:expr) => {
@@ -15,7 +15,7 @@ use $location::[<$prefix Config>];
 
 /// Generate the `load` function.
 #[allow(unused)]
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 pub async fn [<load_ $prefix:snake _config>]<F, C>( // convert prefix to snake case
     config: &mut [<$prefix Config>],
     storage: &mut MapStorage<u16, F, C>,
@@ -39,7 +39,7 @@ where
 
 /// Generate the `store` function.
 #[allow(unused)]
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 pub async fn [<save_ $prefix:snake _config>]<F, C>( // convert prefix to snake case
     config: &[<$prefix Config>],
     storage: &mut MapStorage<u16, F, C>
@@ -72,7 +72,7 @@ where
 
 /// Generate the `delete` function.
 #[allow(unused)]
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 pub async fn [<delete_ $prefix:snake _config>]<F, C>( // convert prefix to snake case
     storage: &mut MapStorage<u16, F, C>
 ) -> Result<(), sequential_storage::Error<F::Error>>

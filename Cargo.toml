@@ -97,19 +97,15 @@ _common = [
 mock = [
     "host",
     "_common",
-    "serde",
-    "postcard",
-    "storage",
+    "sequential-storage",
 ]
 rpi_pico2 = [
     "rp235xa", 
     "multicore",
     "sdcard",
-    "storage",
+    "sequential-storage",
     "usb",
     "_common",
-    "serde",
-    "postcard",
 ]
 madflight_fc2 = [
     "esp32s3",
@@ -163,10 +159,11 @@ airb_omnibus_f4_sd = ["stm32", "stm32f405", "pwm_t3_t5", "dshot_t8", "_common", 
 
 # Core backend features declared explicitly
 # libm feature activates the optional crate named "libm", etc
-libm = ["dep:libm", "vqm/libm", "imu-sensors/libm", "signal-filters/libm",]
+libm = ["dep:libm", "vqm/libm", "imu-sensors/libm", "signal-filters/libm"]
 serde = ["dep:serde", "dep:postcard", "simple-bitset/serde", "blackbox-logger/serde", "imu-sensors/serde", "motor-mixers/serde", "radio-controllers/serde" ]
 postcard = ["dep:postcard", "serde", "simple-bitset/postcard", "blackbox-logger/postcard", "imu-sensors/postcard", "motor-mixers/postcard", "radio-controllers/postcard" ]
-storage = ["dep:sequential-storage", "serde", "paste", "simple-bitset/storage", "blackbox-logger/storage", "imu-sensors/storage", "motor-mixers/storage", "radio-controllers/storage"]
+sequential-storage = ["dep:sequential-storage", "serde", "paste", "simple-bitset/sequential-storage", "blackbox-logger/sequential-storage", "imu-sensors/sequential-storage", "motor-mixers/sequential-storage", "radio-controllers/sequential-storage"]
+#flash-lsa = ["dep:flash-lsa", "serde", "paste"]
 rtt-debug = ["dep:defmt", "dep:rtt-target", "dep:defmt-rtt", "dep:panic-probe"]
 
 # align feature activates align feature in vqm and signal-filters crates, etc
@@ -379,11 +376,14 @@ dshot-codec = { version = "0.1.3", default-features = false }
 motor-mixers = { git = "https://github.com/martinbudden/crate-motor-mixers", default-features = false }
 #motor-mixers = { path = "../motor-mixers", default-features = false }
 #radio-controllers = { version = "0.1.10", default-features = false }
-radio-controllers = { git = "https://github.com/martinbudden/crate-radio-controllers", default-features = false}
+radio-controllers = { git = "https://github.com/martinbudden/crate-radio-controllers", default-features = false }
 #radio-controllers = { path = "../radio-controllers", default-features = false }
 #imu-sensors = { version = "0.1.8", default-features = false, features = ["vqm"] }
-imu-sensors = { git = "https://github.com/martinbudden/crate-imu-sensors", default-features = false, features = ["vqm"]}
+imu-sensors = { git = "https://github.com/martinbudden/crate-imu-sensors", default-features = false, features = ["vqm"] }
 #imu-sensors = { path = "../imu-sensors", default-features = false, features = ["vqm"] }
+#flash-lsa = { version = "0.1.0", default-features = false, optional = true }
+#flash-lsa = { git = "https://github.com/martinbudden/crate-flash-lsa", default-features = false, optional = true }
+#flash-lsa = { path = "../flash-lsa", default-features = false, optional = true }
 
 paste = { version = "1.0.15", default-features = false, optional = true }
 

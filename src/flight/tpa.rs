@@ -2,7 +2,7 @@
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 /// Configuration data for Throttle PID Attenuation (TPA),
@@ -19,7 +19,7 @@ pub struct TpaConfig {
     pub low_breakpoint: u16,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for TpaConfig {}
 
 impl Default for TpaConfig {
@@ -45,7 +45,7 @@ pub enum TpaMode {
     Pds = 2,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for TpaMode {}
 
 impl_try_from_u8!(TpaMode);
@@ -93,7 +93,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -112,7 +112,7 @@ mod test_traits {
     fn postcard_types() {
         is_postcard::<TpaConfig>();
     }
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     #[test]
     fn storage_types() {
         is_storage::<TpaConfig>();

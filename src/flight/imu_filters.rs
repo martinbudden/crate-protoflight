@@ -2,7 +2,7 @@
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 #[cfg(feature = "rpm_filters")]
@@ -26,7 +26,7 @@ pub struct ImuFilterBankConfig {
     pub rpm_filters: RpmNotchFilterBankConfig,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for ImuFilterBankConfig {}
 
 impl ImuFilterBankConfig {
@@ -192,7 +192,7 @@ mod tests {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -202,7 +202,7 @@ mod tests {
         is_serde::<ImuFilterBankConfig>();
         #[cfg(feature = "postcard")]
         is_postcard::<ImuFilterBankConfig>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<ImuFilterBankConfig>();
         is_full::<ImuFilterBank>();
     }

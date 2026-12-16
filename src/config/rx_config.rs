@@ -4,7 +4,7 @@ pub use radio_controllers::RadioType;
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,7 +28,7 @@ pub struct RxConfig {
     pub rx_max_us: u16, // rx_max in microseconds
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RxConfig {}
 
 impl Default for RxConfig {
@@ -72,7 +72,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -82,7 +82,7 @@ mod test_traits {
         is_serde::<RxConfig>();
         #[cfg(feature = "postcard")]
         is_postcard::<RxConfig>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<RxConfig>();
 
         is_full_eq::<RadioType>();
@@ -90,7 +90,7 @@ mod test_traits {
         is_serde::<RadioType>();
         #[cfg(feature = "postcard")]
         is_postcard::<RadioType>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<RadioType>();
     }
 }

@@ -247,7 +247,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 [[package]]
 name = "blackbox-logger"
 version = "0.1.15"
-source = "git+https://github.com/martinbudden/crate-blackbox-logger#ae132d2d863ce8b468ee7a42fb00beed4b13c3ee"
+source = "git+https://github.com/martinbudden/crate-blackbox-logger#087cde42efc489f16fa795d761e70abc8415c97d"
 dependencies = [
  "postcard",
  "sequential-storage",
@@ -1840,7 +1840,7 @@ checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 [[package]]
 name = "imu-sensors"
 version = "0.1.8"
-source = "git+https://github.com/martinbudden/crate-imu-sensors#7f5665ead6443ad9880b61c688c4475a35af4817"
+source = "git+https://github.com/martinbudden/crate-imu-sensors#c0f7ab6c88ac134a5973ac5d0bbde217c99ff8ce"
 dependencies = [
  "cfg-if",
  "embassy-time",
@@ -2140,7 +2140,7 @@ dependencies = [
 [[package]]
 name = "motor-mixers"
 version = "0.1.12"
-source = "git+https://github.com/martinbudden/crate-motor-mixers#e34e418acf98f246c9e2aa3fa171b5032fa58bd2"
+source = "git+https://github.com/martinbudden/crate-motor-mixers#fd4688e0031b8fe55ad525068fd8a25ec0a423b7"
 dependencies = [
  "dshot-codec",
  "embassy-futures",
@@ -2712,7 +2712,7 @@ dependencies = [
 [[package]]
 name = "radio-controllers"
 version = "0.1.10"
-source = "git+https://github.com/martinbudden/crate-radio-controllers#2bcb55eaaa81ea2b0fb83b9a5aacc721c98278ad"
+source = "git+https://github.com/martinbudden/crate-radio-controllers#5ddbd537b1cb51c0f65aa46ecfb923e208b5082f"
 dependencies = [
  "postcard",
  "sequential-storage",
@@ -3109,7 +3109,7 @@ checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 [[package]]
 name = "simple-bitset"
 version = "0.1.9"
-source = "git+https://github.com/martinbudden/crate-simple-bitset#9ab0f347183aae4c889c4c920964e3a53cf9e594"
+source = "git+https://github.com/martinbudden/crate-simple-bitset#0ec28a3403bbbd7ae0729bba89c8a7569df0df26"
 dependencies = [
  "postcard",
  "rustc_version 0.4.1",
@@ -3662,7 +3662,7 @@ dependencies = [
 [[package]]
 name = "vqm"
 version = "0.1.22"
-source = "git+https://github.com/martinbudden/crate-vector-quaternion-matrix#f2333bb2b12c39f0cdf4f6dca9a57aea1018ccea"
+source = "git+https://github.com/martinbudden/crate-vector-quaternion-matrix#7f4a00350b4ff4c2e931809f078e5c01cd0e1357"
 dependencies = [
  "derive_more",
  "libm",

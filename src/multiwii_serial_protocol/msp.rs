@@ -6,7 +6,7 @@ use vqm::{Quaternion, Vector3};
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 use crate::config::{
@@ -84,7 +84,7 @@ pub struct Msp {
     pub version: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for Msp {}
 
 impl Default for Msp {

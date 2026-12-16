@@ -2,7 +2,7 @@
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 /// Configuration of failsafe behavior.<br><br>
@@ -26,7 +26,7 @@ pub struct FailsafeConfig {
     pub stick_threshold_percent: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for FailsafeConfig {}
 
 impl Default for FailsafeConfig {
@@ -63,7 +63,7 @@ pub enum FailsafeProcedure {
     GpsRescue = 2,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for FailsafeProcedure {}
 
 impl_try_from_u8!(FailsafeProcedure);
@@ -93,7 +93,7 @@ pub enum FailsafeSwitchMode {
     Kill = 2,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for FailsafeSwitchMode {}
 
 impl_try_from_u8!(FailsafeSwitchMode);
@@ -122,7 +122,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -133,7 +133,7 @@ mod test_traits {
         is_serde::<FailsafeConfig>();
         #[cfg(feature = "postcard")]
         is_postcard::<FailsafeConfig>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<FailsafeConfig>();
     }
 }

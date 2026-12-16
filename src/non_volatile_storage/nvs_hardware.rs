@@ -4,8 +4,8 @@ use embedded_storage_async::nor_flash::NorFlash;
 use embedded_storage_file::{NorMemoryAsync, NorMemoryInFile};
 
 #[allow(unused)]
-#[cfg(feature = "storage")]
-use super::nvs::{load_all_global_configs, store_all_global_configs};
+#[cfg(feature = "sequential-storage")]
+use super::nvs::Nvs;
 
 #[allow(unused)]
 #[cfg(any(feature = "rp2040", feature = "rp235xa", feature = "rp235xb"))]
@@ -34,7 +34,7 @@ pub fn init_flash_driver() -> impl NorFlash {
 #[cfg(not(feature = "std"))]
 pub fn init_flash_driver() {}
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 pub async fn load_global_configs() -> Result<(), ()> {
     #[cfg(feature = "stm32")]
     {
@@ -49,23 +49,23 @@ pub async fn load_global_configs() -> Result<(), ()> {
     }
     #[cfg(feature = "std")]
     {
-        load_all_global_configs(init_flash_driver()).await.map_err(|_| ())
+        Nvs::load_global_configs(init_flash_driver()).await.map_err(|_| ())
     }
 }
 
-#[cfg(not(feature = "storage"))]
+#[cfg(not(feature = "sequential-storage"))]
 pub async fn load_global_configs() -> Result<(), ()> {
     core::future::ready(()).await;
     Err(())
 }
 
 // TODO: write_to_nvs to call store_global_configs
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 pub async fn store_global_configs() -> Result<(), ()> {
     #[cfg(all(feature = "host", feature = "std"))]
     {
         let flash_driver = init_flash_driver();
-        store_all_global_configs(flash_driver).await.map_err(|_| ())
+        Nvs::store_global_configs(flash_driver).await.map_err(|_| ())
     }
     #[cfg(any(feature = "rp2040", feature = "rp235xa", feature = "rp235xb"))]
     {
@@ -81,7 +81,7 @@ pub async fn store_global_configs() -> Result<(), ()> {
     }
 }
 
-#[cfg(not(feature = "storage"))]
+#[cfg(not(feature = "sequential-storage"))]
 pub async fn store_global_configs() -> Result<(), ()> {
     core::future::ready(()).await;
     Err(())

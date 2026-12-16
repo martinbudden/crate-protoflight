@@ -2,7 +2,7 @@
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -14,7 +14,7 @@ pub struct ArmingConfig {
     pub prearm_allow_rearm: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for ArmingConfig {}
 
 impl Default for ArmingConfig {
@@ -59,7 +59,7 @@ impl ArmingFlags {
     }
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for ArmingFlags {}
 
 impl Default for ArmingFlags {
@@ -124,7 +124,7 @@ impl DisarmingFlags {
     }
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for DisarmingFlags {}
 
 impl Default for DisarmingFlags {
@@ -143,7 +143,7 @@ mod tes_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -166,7 +166,7 @@ mod tes_traits {
         is_postcard::<ArmingFlags>();
         is_postcard::<DisarmingFlags>();
     }
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     #[test]
     fn storage_types() {
         is_storage::<ArmingConfig>();

@@ -10,7 +10,7 @@ use embassy_time::{Duration, Instant};
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 #[allow(missing_docs)]
@@ -36,7 +36,7 @@ pub enum BarometerType {
     Mock = 13,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for BarometerType {}
 
 #[allow(unused)]
@@ -108,7 +108,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -118,7 +118,7 @@ mod test_traits {
         is_serde::<BarometerType>();
         #[cfg(feature = "postcard")]
         is_postcard::<BarometerType>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<BarometerType>();
     }
 }

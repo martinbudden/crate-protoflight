@@ -84,7 +84,7 @@ test-storage = [
     "test",
     "--target", "x86_64-unknown-linux-gnu",
     "--no-default-features",
-    "--features", "host,storage"
+    "--features", "host,sequential-storage"
 ]
 test-postcard = [
     "test",
@@ -109,7 +109,7 @@ check-storage = [
     "check",
     "--target", "x86_64-unknown-linux-gnu",
     "--no-default-features",
-    "--features", "host,storage"
+    "--features", "host,sequential-storage"
 ]
 check-postcard = [
     "check",

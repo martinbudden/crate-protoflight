@@ -5,7 +5,7 @@ use ::serde::{Deserialize, Serialize};
 use imu_sensors::AxisOrder;
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,7 +17,7 @@ pub struct FlightDynamicsTrims {
     pub yaw: u16,
     pub calibration_completed: u16,
 }
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for FlightDynamicsTrims {}
 
 #[allow(unused)]
@@ -43,7 +43,7 @@ pub struct MagnetometerConfig {
     pub zero: FlightDynamicsTrims,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for MagnetometerConfig {}
 
 impl Default for MagnetometerConfig {
@@ -74,7 +74,7 @@ mod tests {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -84,7 +84,7 @@ mod tests {
         is_serde::<MagnetometerConfig>();
         #[cfg(feature = "postcard")]
         is_postcard::<MagnetometerConfig>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<MagnetometerConfig>();
     }
 }

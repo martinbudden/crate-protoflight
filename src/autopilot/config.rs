@@ -3,7 +3,7 @@ use crate::flight::PidConfig;
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 // RX Loss Policy: What to do when radio signal is lost during autopilot
@@ -96,7 +96,7 @@ pub struct AutopilotConfig {
     pub geofence_action: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for AutopilotConfig {}
 
 impl Default for AutopilotConfig {
@@ -178,7 +178,7 @@ pub struct PositionHoldConfig {
     pub optical_flow_max_range_cm: u16,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for PositionHoldConfig {}
 
 impl Default for PositionHoldConfig {
@@ -208,7 +208,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -232,7 +232,7 @@ mod test_traits {
         is_postcard::<AutopilotConfig>();
         is_postcard::<PositionHoldConfig>();
     }
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     #[test]
     fn storage_types() {
         is_storage::<AutopilotConfig>();

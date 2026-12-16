@@ -2,7 +2,7 @@
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,7 +16,7 @@ pub struct PidConfig {
     pub kk: u8, // setpoint derivative gain ('kick')
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for PidConfig {}
 
 impl PidConfig {
@@ -88,7 +88,7 @@ pub struct FlightControllerFiltersConfig {
     pub rc_smoothing_feedforward_cutoff: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for FlightControllerFiltersConfig {}
 
 impl Default for FlightControllerFiltersConfig {
@@ -127,7 +127,7 @@ pub struct FlightModeConfig {
     pub level_race_mode: u8, // aka "NFE(not fast enough) race mode": angle mode on roll, acro mode on pitch
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for FlightModeConfig {}
 
 impl FlightModeConfig {
@@ -151,7 +151,7 @@ pub struct CrashFlipConfig {
     pub auto_rearm: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for CrashFlipConfig {}
 
 impl Default for CrashFlipConfig {
@@ -174,7 +174,7 @@ pub struct YawSpinRecoveryConfig {
     pub yaw_spin_recovery: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for YawSpinRecoveryConfig {}
 
 impl YawSpinRecoveryConfig {
@@ -208,7 +208,7 @@ pub struct CrashRecoveryConfig {
     pub recovery: u8,            // off, on, on and beeps when it is in crash recovery mode
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for CrashRecoveryConfig {}
 
 impl Default for CrashRecoveryConfig {
@@ -243,7 +243,7 @@ pub struct ItermRelaxConfig {
     pub relax_cutoff: u8, // Cutoff frequency used by low pass filter which predicts average response of the quad to setpoint
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for ItermRelaxConfig {}
 
 impl ItermRelaxConfig {
@@ -268,7 +268,7 @@ pub struct DMaxConfig {
     pub advance: u8,    // percentage multiplier for setpoint
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for DMaxConfig {}
 
 impl Default for DMaxConfig {
@@ -323,7 +323,7 @@ pub struct GyroConfig {
     pub gyro_enabled_bitmask: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for GyroConfig {}
 
 impl Default for GyroConfig {
@@ -382,7 +382,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -420,7 +420,7 @@ mod test_traits {
         is_postcard::<ItermRelaxConfig>();
         is_postcard::<DMaxConfig>();
     }
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     #[test]
     fn storage_types() {
         is_storage::<PidConfig>();

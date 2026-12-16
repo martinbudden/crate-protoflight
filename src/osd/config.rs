@@ -4,7 +4,7 @@
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 use crate::{
@@ -65,7 +65,7 @@ pub struct OsdConfig {
     pub osd_show_spec_prearm: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for OsdConfig {}
 
 impl Default for OsdConfig {
@@ -142,7 +142,7 @@ pub struct OsdStatsConfig {
     pub save_move_limit: u8, // gyro rate limit for saving stats upon disarm
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for OsdStatsConfig {}
 
 impl Default for OsdStatsConfig {
@@ -172,7 +172,7 @@ pub struct OsdElementsConfig {
     pub positions: [u16; OsdElements::COUNT],
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for OsdElementsConfig {}
 
 impl Default for OsdElementsConfig {
@@ -196,7 +196,7 @@ pub struct PilotConfig {
     pub message: [FixedBuf<{ PilotConfig::MAX_NAME_LENGTH }>; PilotConfig::CUSTOM_MESSAGE_COUNT],
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for PilotConfig {}
 
 impl Default for PilotConfig {
@@ -227,7 +227,7 @@ mod tests {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -253,7 +253,7 @@ mod tests {
         is_postcard::<OsdElementsConfig>();
         is_postcard::<PilotConfig>();
     }
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     #[test]
     fn storage_types() {
         is_storage::<OsdConfig>();

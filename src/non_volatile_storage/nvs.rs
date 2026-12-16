@@ -1,4 +1,4 @@
-#![cfg(all(feature = "serde", feature = "storage"))]
+#![cfg(all(feature = "serde", feature = "sequential-storage"))]
 
 use super::nvs_keys::NvsKey as Key;
 
@@ -9,8 +9,12 @@ use sequential_storage::{
     map::{MapConfig, MapStorage},
 };
 
-#[allow(unused)]
-const FLASH_SIZE_BYTES: u32 = 4 * 1024 * 1024;
+pub struct Nvs;
+
+impl Nvs {
+    #[allow(unused)]
+    const FLASH_SIZE_BYTES: u32 = 4 * 1024 * 1024;
+}
 
 /*
 There are two layers of `Option`
@@ -61,14 +65,15 @@ generate_config_handlers!(blackbox_logger, Blackbox, Key::BLACKBOX_CONFIG, 256);
 #[cfg(feature = "osd")]
 generate_config_handlers!(crate::osd, Osd, Key::OSD_CONFIG, 256);
 
-pub async fn load_all_global_configs<F>(flash_driver: F) -> Result<(), sequential_storage::Error<F::Error>>
+impl Nvs {
+pub async fn load_global_configs<F>(flash_driver: F) -> Result<(), sequential_storage::Error<F::Error>>
 where
     F: NorFlash,
 {
     use super::nvs;
     use crate::config::GLOBAL_CONFIG;
 
-    let map_config = MapConfig::new(0..FLASH_SIZE_BYTES);
+    let map_config = MapConfig::new(0..Nvs::FLASH_SIZE_BYTES);
     let cache = Cache::new_uncached();
     let mut map_storage = MapStorage::new(flash_driver, map_config, cache);
 
@@ -104,14 +109,14 @@ where
 }
 
 #[allow(unused)]
-pub async fn store_all_global_configs<F>(flash_driver: F) -> Result<(), sequential_storage::Error<F::Error>>
+pub async fn store_global_configs<F>(flash_driver: F) -> Result<(), sequential_storage::Error<F::Error>>
 where
     F: NorFlash,
 {
     use super::nvs;
     use crate::config::GLOBAL_CONFIG;
 
-    let map_config = MapConfig::new(0..FLASH_SIZE_BYTES);
+    let map_config = MapConfig::new(0..Nvs::FLASH_SIZE_BYTES);
     let cache = Cache::new_uncached();
     let mut map_storage = MapStorage::new(flash_driver, map_config, cache);
 
@@ -145,7 +150,7 @@ where
 
     Ok(())
 }
-
+}
 use crate::flight::ArmingConfig;
 
 /// Load from NVS (Unwraps `Option`).
