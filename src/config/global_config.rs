@@ -10,7 +10,7 @@ use radio_controllers::{RatesConfig, RcModes};
 
 use crate::{
     autopilot::{AutopilotConfig, PositionHoldConfig},
-    battery_sensors::{CurrentSensorAdcConfig, CurrentSensorVirtualConfig},
+    battery_sensors::{CurrentSensorAdcConfig, CurrentSensorVirtualConfig, VoltageSensorAdcConfig},
     config::{
         FailsafeConfig, ImuConfig, PidProcessConfig, RcControlsConfig, RxConfig, SensorFlags, SystemConfig,
         profiles::SchemaVersion,
@@ -233,6 +233,7 @@ define_configs!(
         (Sensors, sensors, SensorFlags),
         (CurrentSensorAdc, current_sensor_adc, CurrentSensorAdcConfig),
         (CurrentSensorVirtual, current_sensor_virtual, CurrentSensorVirtualConfig),
+        (VoltageSensorAdc, voltage_sensor_adc, VoltageSensorAdcConfig),
 
         (Autopilot, autopilot, AutopilotConfig),
         (PositionHold, position_hold, PositionHoldConfig),

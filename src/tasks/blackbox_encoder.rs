@@ -98,20 +98,18 @@ pub fn init(
     //config.huffman_compress = true;
 
     let battery_profile = &config.battery_profiles[config.system.active_battery_profile as usize];
+    // IEEE-754 single-precision floating-point representation of 1.0.
     let gyro_scale: u32 = 1.0_f32.to_bits();
-    // Derive blackbox sys info from config.
+
+    // Derive blackbox SysInfo from config.
     let sys_info = BlackboxSysInfo {
         features: config.features.flags(),
-        // IEEE-754 single-precision floating-point representation of 1.0.
         gyro_scale,
         looptime_us: 1_000_000 / gyro_sample_rate_hz, // 125us = 8kHz gyro/pid loop
         gyro_sync_denom: 1,                           // this is hardcoded to 1.
         pid_process_denom: u16::from(config.pid_process.pid_process_denom),
         acc_1g: BlackboxEncoderContext::ACC_1G,
-        // TODO: set blackbox motor outputs, currently hardcoded to Dshot values.
-        motor_output_min: 48,
-        motor_output_max: 2047,
-        vbat_scale: 0,
+        vbat_scale: u16::from(config.voltage_sensor_adc.scale),
         vbat_min_cell_voltage: battery_profile.min_cell_voltage_v_x100,
         vbat_warning_cell_voltage: battery_profile.warning_cell_voltage_v_x100,
         vbat_max_cell_voltage: battery_profile.max_cell_voltage_v_x100,
@@ -121,6 +119,9 @@ pub fn init(
         motor_pole_count: config.motor.motor_pole_count,
         motor_max_throttle: config.motor.max_throttle,
         motor_kv: config.motor.kv,
+        // TODO: set blackbox motor outputs, currently hardcoded to Dshot values.
+        motor_output_min: 48,
+        motor_output_max: 2047,
     };
 
     // NRVO (Named Return Value Optimization) ensures blackbox is created in place and not copied.

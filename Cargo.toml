@@ -163,7 +163,7 @@ airb_omnibus_f4_sd = ["stm32", "stm32f405", "pwm_t3_t5", "dshot_t8", "_common", 
 libm = ["dep:libm", "vqm/libm", "imu-sensors/libm", "signal-filters/libm",]
 serde = ["dep:serde", "dep:postcard", "simple-bitset/serde", "blackbox-logger/serde", "imu-sensors/serde", "motor-mixers/serde", "radio-controllers/serde" ]
 postcard = ["dep:postcard", "serde", "simple-bitset/postcard", "blackbox-logger/postcard", "imu-sensors/postcard", "motor-mixers/postcard", "radio-controllers/postcard" ]
-storage = ["dep:sequential-storage", "serde", "paste", "simple-bitset/storage", "blackbox-logger/storage", "imu-sensors/storage", "motor-mixers/storage", "radio-controllers/storage"]
+storage = ["dep:sequential-storage", "serde", "paste", "simple-bitset/storage", "blackbox-logger/storage", "motor-mixers/storage", "radio-controllers/storage"]
 rtt-debug = ["dep:defmt", "dep:rtt-target", "dep:defmt-rtt", "dep:panic-probe"]
 
 # align feature activates align feature in vqm and signal-filters crates, etc
@@ -333,7 +333,7 @@ panic-probe = { version = "1.0.0", features = ["print-defmt"], optional = true }
 embassy-stm32 = { version = "0.6.0", default-features = false, optional = true }
 
 # eps32 specific
-esp-hal = { version = "1.2.3", default-features = false, optional = true }
+esp-hal = { version = "1.3.0", default-features = false, optional = true }
 # available features: critical-section, default, defmt, esp32, esp32c2, esp32c3, esp32c5, esp32c6, esp32c61, esp32h2, esp32p4, esp32s2, esp32s3, esp32s31, exception-handler, float-save-restore, log-04, requires-unstable, rt, unstable
 xtensa-lx = { version = "0.13.0", default-features = false, optional = true }
 
@@ -349,22 +349,22 @@ embedded-storage-async = { version = "0.4.2", default-features = false }
 # In-memory storage simulator
 embedded-storage-file = { version = "0.3.0", default-features = false, optional = true }
 
-simple-bitset = { version = "0.1.9", default-features = false }
-#simple-bitset = { git = "https://github.com/martinbudden/crate-simple-bitset" }
+#simple-bitset = { version = "0.1.9", default-features = false }
+simple-bitset = { git = "https://github.com/martinbudden/crate-simple-bitset" }
 #simple-bitset = { path = "../simple-bitset" }
 stream-buf = { version = "0.1.4" }
 #stream-buf = { git = "https://github.com/martinbudden/crate-stream-buf" }
-vqm = { version = "0.1.22", default-features = false }
-#vqm = { git = "https://github.com/martinbudden/crate-vector-quaternion-matrix", default-features = false }
+#vqm = { version = "0.1.22", default-features = false }
+vqm = { git = "https://github.com/martinbudden/crate-vector-quaternion-matrix", default-features = false }
 #vqm = { path = "../vqm", default-features = false }
-signal-filters = { version = "0.1.19", default-features = false }
-#signal-filters = { git = "https://github.com/martinbudden/crate-signal-filters", default-features = false }
-#signal-filters = { path = "../signal-filters", default-features = false }
-pidsk-controller = { version = "0.1.16" }
-#pidsk-controller = { git = "https://github.com/martinbudden/crate-pid-controller" }
+#signal-filters = { version = "0.1.19", default-features = false, features = ["vqm"] }
+signal-filters = { git = "https://github.com/martinbudden/crate-signal-filters", default-features = false, features = ["vqm"] }
+#signal-filters = { path = "../signal-filters", default-features = false, features = ["vqm"] }
+#pidsk-controller = { version = "0.1.16" }
+pidsk-controller = { git = "https://github.com/martinbudden/crate-pid-controller" }
 #pidsk-controller = { path = "../pidsk-controller" }
-sensor-fusion = { version = "0.1.16" }
-#sensor-fusion = { git = "https://github.com/martinbudden/crate-sensor-fusion" }
+#sensor-fusion = { version = "0.1.16" }
+sensor-fusion = { git = "https://github.com/martinbudden/crate-sensor-fusion" }
 #sensor-fusion = { path = "../sensor-fusion" }
 #blackbox-logger = { version = "0.1.15", default-features = false, optional = true }
 blackbox-logger = { git = "https://github.com/martinbudden/crate-blackbox-logger", default-features = false, optional = true }
