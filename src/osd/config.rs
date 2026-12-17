@@ -35,12 +35,14 @@ pub struct OsdConfig {
     pub esc_current_alarm: i16,
     pub esc_temperature_alarm: u8,
     pub core_temperature_alarm: u8,
+
+    pub osd_profile_index: u8,
     pub rssi_alarm: u8,
 
     pub units: u8,
 
-    pub aux_scale: u16,
     pub aux_channel: u8,
+    pub aux_scale: u16,
     pub aux_symbol: u8,
 
     pub logo_on_arming: u8,
@@ -50,7 +52,6 @@ pub struct OsdConfig {
     pub ah_max_pitch: u8,
     pub ah_max_roll: u8,
     pub ah_invert: u8,
-    pub osd_profile_index: u8,
     pub overlay_radio_mode: u8,
     pub gps_sats_show_pdop: u8,
     pub camera_frame_width: u8,

@@ -12,7 +12,7 @@ use crate::{
     autopilot::{AutopilotConfig, PositionHoldConfig},
     battery_sensors::{CurrentSensorAdcConfig, CurrentSensorVirtualConfig, VoltageSensorAdcConfig},
     config::{
-        FailsafeConfig, ImuConfig, PidProcessConfig, RcControlsConfig, RxConfig, SensorFlags, SystemConfig,
+        AccConfig, FailsafeConfig, ImuConfig, PidProcessConfig, RcControlsConfig, RxConfig, SensorFlags, SystemConfig,
         profiles::SchemaVersion,
     },
     flight::{
@@ -229,6 +229,7 @@ define_configs!(
         (RcControls, rc_controls, RcControlsConfig),
         (Arming, arming, ArmingConfig),
         (Features, features, FeatureFlags),
+        (Acc, acc, AccConfig),
         (Imu, imu, ImuConfig),
         (ImuDevice, imu_device, ImuDeviceConfig),
         (Sensors, sensors, SensorFlags),

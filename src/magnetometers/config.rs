@@ -1,3 +1,5 @@
+use crate::config::FlightDynamicsTrims;
+
 use super::MagnetometerType;
 
 #[cfg(feature = "serde")]
@@ -7,31 +9,6 @@ use imu_sensors::AxisOrder;
 use postcard::experimental::max_size::MaxSize;
 #[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "postcard", derive(MaxSize))]
-pub struct FlightDynamicsTrims {
-    pub roll: u16,
-    pub pitch: u16,
-    pub yaw: u16,
-    pub calibration_completed: u16,
-}
-#[cfg(feature = "sequential-storage")]
-impl PostcardValue<'_> for FlightDynamicsTrims {}
-
-#[allow(unused)]
-impl FlightDynamicsTrims {
-    pub const fn new() -> Self {
-        Self { roll: 0, pitch: 0, yaw: 0, calibration_completed: 0 }
-    }
-}
-
-impl Default for FlightDynamicsTrims {
-    fn default() -> Self {
-        Self::new()
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]

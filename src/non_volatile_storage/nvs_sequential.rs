@@ -54,6 +54,7 @@ generate_config_handlers!(blackbox_logger, Blackbox, Key::BLACKBOX_CONFIG, 256);
 generate_config_handlers!(crate::osd, Osd, Key::OSD_CONFIG, 256);
 
 impl Nvs {
+    #[allow(unused)]
     pub async fn load_all_global_configs<F>(flash_driver: F) -> Result<(), sequential_storage::Error<F::Error>>
     where
         F: NorFlash,
@@ -143,6 +144,7 @@ use crate::flight::ArmingConfig;
 #[cfg(feature = "sequential-storage")]
 impl Nvs {
     /// Load from NVS (Unwraps `Option`).
+    #[allow(unused)]
     pub async fn load_arming_config<F, C>(
         config: &mut ArmingConfig,
         storage: &mut MapStorage<u16, F, C>,

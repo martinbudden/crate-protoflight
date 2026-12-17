@@ -7,15 +7,13 @@ impl NvsKey {
     pub const ACC_CALIBRATION_STATE: u16 = 0x01;
     pub const GYRO_CALIBRATION_STATE: u16 = 0x02;
     pub const MAGNETOMETER_CALIBRATION_STATE: u16 = 0x03;
-    pub const PID_PROFILE_INDEX: u16 = 0x04;
-    pub const RATE_PROFILE_INDEX: u16 = 0x05;
-    pub const BATTERY_PROFILE_INDEX: u16 = 0x06;
-    pub const OSD_PROFILE_INDEX: u16 = 0x07;
 
     pub const MOTOR_MIXER_TYPE: u16 = 0x10;
     pub const SENSOR_FLAGS: u16 = 0x11;
     pub const FEATURE_FLAGS: u16 = 0x12;
     pub const SCHEMA: u16 = 0x13;
+    pub const SYSTEM_CONFIG: u16 = 0x14;
+    pub const ACC_CONFIG: u16 = 0x15;
 
     pub const ACC_OFFSET: u16 = 0x20;
     pub const GYRO_OFFSET: u16 = 0x21;
@@ -70,5 +68,4 @@ impl NvsKey {
     pub const PILOT_CONFIG: u16 = 0x0717;
     pub const OSD_ELEMENTS_CONFIG: u16 = 0x0718;
     pub const OSD_STATS_CONFIG: u16 = 0x0719;
-    pub const SYSTEM_CONFIG: u16 = 0x0720;
 }
