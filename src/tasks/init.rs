@@ -128,7 +128,10 @@ pub async fn init(spawner: Spawner) -> Result<(), TaskInitError> {
     );
 
     //let rx_ctx = tasks::rx::init(board.radio_uart_rx, board.radio_uart_tx, config.rx, config.rates);
-    let rx_ctx = tasks::rx::init(board.radio_uart_rx, board.radio_uart_tx, config.rx, config.rates);
+    let rate_profile_index = config.system.active_rate_profile as usize;
+    let mut config_rates = config.rate_profiles[rate_profile_index].rates;
+
+    let rx_ctx = tasks::rx::init(board.radio_uart_rx, board.radio_uart_tx, config.rx, config_rates);
     let failsafe_ctx = tasks::failsafe::init(&config.failsafe);
 
     #[cfg(feature = "usb")]

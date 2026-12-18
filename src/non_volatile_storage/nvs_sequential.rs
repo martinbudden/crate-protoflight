@@ -34,6 +34,7 @@ fetch_item
 
 //generate_config_handlers!(crate::flight, Arming, Key::ARMING_CONFIG, 256);
 
+generate_config_handlers!(crate::config, Acc, Key::ACC_CONFIG, 256);
 generate_config_handlers!(crate::config, Imu, Key::IMU_CONFIG, 256);
 generate_config_handlers!(motor_mixers, Mixer, Key::MIXER_CONFIG, 256);
 generate_config_handlers!(motor_mixers, Motor, Key::MOTOR_CONFIG, 256);
@@ -67,6 +68,7 @@ impl Nvs {
 
         let mut config = GLOBAL_CONFIG.lock().await;
 
+        Self::load_acc_config(&mut config.acc, &mut map_storage).await?;
         Self::load_imu_config(&mut config.imu, &mut map_storage).await?;
         Self::load_mixer_config(&mut config.mixer, &mut map_storage).await?;
         Self::load_motor_config(&mut config.motor, &mut map_storage).await?;
@@ -109,13 +111,16 @@ impl Nvs {
 
         let config = GLOBAL_CONFIG.lock().await;
 
+        Self::save_acc_config(&config.acc, &mut map_storage).await?;
         Self::save_imu_config(&config.imu, &mut map_storage).await?;
         Self::save_mixer_config(&config.mixer, &mut map_storage).await?;
         Self::save_motor_config(&config.motor, &mut map_storage).await?;
         Self::save_motor_device_config(&config.motor_device, &mut map_storage).await?;
         Self::save_dynamic_idle_controller_config(&config.dynamic_idle_controller, &mut map_storage).await?;
-        Self::save_rates_config(&config.rates, &mut map_storage).await?;
         Self::save_arming_config(&config.arming, &mut map_storage).await?;
+
+        Self::save_rates_config(&config.rates, &mut map_storage).await?;
+        Self::save_battery_profile_config(&config.battery_profiles, &mut map_storage).await?;
 
         #[cfg(feature = "barometer")]
         Self::save_barometer_config(&config.barometer, &mut map_storage).await?;

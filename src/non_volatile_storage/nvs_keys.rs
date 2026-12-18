@@ -35,10 +35,15 @@ impl NvsKey {
     pub const GYRO_CONFIG: u16 = 0x0424;
     pub const DYNAMIC_IDLE_CONTROLLER_CONFIG: u16 = 0x0428;
 
-    pub const RATES0: u16 = 0x0500; // note jump of 4 to allow storage of 4 rates profiles
-    pub const RATES1: u16 = 0x0501; // note jump of 4 to allow storage of 4 rates profiles
-    pub const RATES2: u16 = 0x0502; // note jump of 4 to allow storage of 4 rates profiles
-    pub const RATES3: u16 = 0x0503; // note jump of 4 to allow storage of 4 rates profiles
+    // 4 Rates profiles
+    pub const RATE_PROFILE0: u16 = 0x0500;
+    pub const RATE_PROFILE1: u16 = 0x0501;
+    pub const RATE_PROFILE2: u16 = 0x0502;
+    pub const RATE_PROFILE3: u16 = 0x0503;
+    // 3 Battery profiles
+    pub const BATTERY_PROFILE0: u16 = 0x0504;
+    pub const BATTERY_PROFILE1: u16 = 0x0505;
+    pub const BATTERY_PROFILE2: u16 = 0x0506;
 
     pub const OSD_CONFIG: u16 = 0x0600;
 

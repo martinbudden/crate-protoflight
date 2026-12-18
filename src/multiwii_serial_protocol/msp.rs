@@ -1290,7 +1290,8 @@ impl Msp {
     async fn rc_tuning(dst: &mut StreamBufWriter<'_>) -> MspResult {
         let rates = {
             let global_config = GLOBAL_CONFIG.lock().await;
-            global_config.rates
+            let rate_profile_index = global_config.system.active_rate_profile as usize;
+            global_config.rate_profiles[rate_profile_index].rates
         };
         dst.write_u8(rates.rc_rates[Rates::ROLL]);
         dst.write_u8(rates.rc_expos[Rates::ROLL]);
@@ -1321,7 +1322,8 @@ impl Msp {
             return MspResult::Error;
         }
         let mut global_config = GLOBAL_CONFIG.lock().await;
-        let mut rates = global_config.rates;
+        let rate_profile_index = global_config.system.active_rate_profile as usize;
+        let mut rates = global_config.rate_profiles[rate_profile_index].rates;
 
         let value = src.read_u8();
         if rates.rc_rates[Rates::PITCH] == rates.rc_rates[Rates::ROLL] {
@@ -1370,8 +1372,8 @@ impl Msp {
         if src.bytes_remaining() >= 1 {
             _ = src.read_u8(); // hardcoded to RATES_TYPE_ACTUAL
         }
-        if rates != global_config.rates {
-            global_config.rates = rates;
+        if rates != global_config.rate_profiles[rate_profile_index].rates {
+            global_config.rate_profiles[rate_profile_index].rates = rates;
             publisher.publish(ConfigItem::Rates(rates)).await;
         }
         MspResult::Ack

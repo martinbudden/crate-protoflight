@@ -194,8 +194,8 @@ impl RcAdjustments {
             | RcAdjustment::YawRate
             | RcAdjustment::YawRcRate => {
                 let mut global_config = GLOBAL_CONFIG.lock().await;
-
-                let mut rates = global_config.rates;
+                let rate_profile_index = global_config.system.active_rate_profile as usize;
+                let mut rates = global_config.rate_profiles[rate_profile_index].rates;
                 let old_rates = rates;
 
                 #[allow(clippy::cast_possible_truncation)]
@@ -204,8 +204,9 @@ impl RcAdjustments {
 
                 //blackbox_log_inflight_adjustment_event(blackbox, ADJUSTMENT_ROLL_RC_RATE, newValue);
                 if rates != old_rates {
-                    global_config.rates = rates;
-                    config_publisher.publish_immediate(ConfigItem::Rates(rates));
+                    global_config.rate_profiles[rate_profile_index].rates = rates;
+                    // TODO: publish rates config.
+                    //config_publisher.publish_immediate(ConfigItem::Rates(rates));
                 }
             }
             _ => {}

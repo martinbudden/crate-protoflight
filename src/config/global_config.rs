@@ -12,8 +12,8 @@ use crate::{
     autopilot::{AutopilotConfig, PositionHoldConfig},
     battery_sensors::{CurrentSensorAdcConfig, CurrentSensorVirtualConfig, VoltageSensorAdcConfig},
     config::{
-        AccConfig, FailsafeConfig, ImuConfig, PidProcessConfig, RcControlsConfig, RxConfig, SensorFlags, SystemConfig,
-        profiles::SchemaVersion,
+        AccConfig, FailsafeConfig, ImuConfig, PidProcessConfig, RateProfiles, RcControlsConfig, RxConfig,
+        SchemaVersion, SensorFlags, SystemConfig,
     },
     flight::{
         AntiGravityConfig, ArmingConfig, CrashFlipConfig, CrashRecoveryConfig, DMaxConfig, FeatureFlags,
@@ -207,7 +207,8 @@ define_configs!(
     general: [
         (System, system, SystemConfig),
         (Schema, schema_version, SchemaVersion),
-        (Rates, rates, RatesConfig),
+        (Rates, rates, RatesConfig), // for messaging
+        (RateProfiles, rate_profiles, RateProfiles), // for saving to config
         (Failsafe, failsafe, FailsafeConfig),
         (FlightControlFilters, flight_control_filters, FlightControllerFiltersConfig),
         (ImuFilters, imu_filter_bank, ImuFilterBankConfig),
