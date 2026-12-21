@@ -27,6 +27,7 @@ pub use global_config::{FastConfigItem, FastConfigPublisher, FastConfigSubscribe
 pub use global_config::{GLOBAL_CONFIG, GlobalConfig};
 pub use imu_config::ImuConfig;
 pub use pid_process_config::PidProcessConfig;
+#[allow(unused)]
 pub use rate_profiles::{RateProfile, RateProfiles};
 pub use rc_controls_config::RcControlsConfig;
 pub use rx_config::RxConfig;

@@ -97,8 +97,8 @@ _common = [
 mock = [
     "host",
     "_common",
-    #"sequential-storage",
-    "flash-lsa",
+    "sequential-storage",
+    #"flash-lsa",
 ]
 rpi_pico2 = [
     "rp235xa", 
@@ -164,7 +164,7 @@ libm = ["dep:libm", "vqm/libm", "imu-sensors/libm", "signal-filters/libm"]
 serde = ["dep:serde", "dep:postcard", "simple-bitset/serde", "blackbox-logger/serde", "imu-sensors/serde", "motor-mixers/serde", "radio-controllers/serde" ]
 postcard = ["dep:postcard", "serde", "simple-bitset/postcard", "blackbox-logger/postcard", "imu-sensors/postcard", "motor-mixers/postcard", "radio-controllers/postcard" ]
 sequential-storage = ["dep:sequential-storage", "serde", "paste", "simple-bitset/sequential-storage", "blackbox-logger/sequential-storage", "imu-sensors/sequential-storage", "motor-mixers/sequential-storage", "radio-controllers/sequential-storage"]
-flash-lsa = ["dep:flash-lsa", "serde", "paste"]
+flash-lsa = ["dep:flash-lsa", "serde", "paste", "embedded-storage"]
 rtt-debug = ["dep:defmt", "dep:rtt-target", "dep:defmt-rtt", "dep:panic-probe"]
 
 # align feature activates align feature in vqm and signal-filters crates, etc
@@ -185,6 +185,7 @@ std = [
     "signal-filters/std",
     "vqm/std",
     "log/std",
+    #"flash-lsa/std",
     "dep:embedded-storage-file",
     # Activate the desktop logger tools ONLY on the standard library platform
     "dep:env_logger",
@@ -194,7 +195,8 @@ std = [
 host = [
     "std",
 ]
-rp = ["dep:embassy-rp"] # combined feature for all rp variants
+rp = ["dep:embassy-rp"
+] # combined feature for all rp variants
 rp2040 = [
     "dep:embassy-rp",
     "dep:cortex-m-rt",
@@ -316,6 +318,7 @@ embedded-hal = { version = "1.0.0" }
 embedded-hal-bus = { version = "0.3.0", optional = true }
 embedded-hal-async = { version = "1.0.0", default-features = false }
 embedded-io-async = { version ="0.7.0" }
+embedded-storage = { version = "0.3.2", optional =  true}
 embedded-sdmmc = { version = "0.10.0", default-features = false, features = ["log"], optional = true }
 
 # Debug support
@@ -382,7 +385,7 @@ radio-controllers = { git = "https://github.com/martinbudden/crate-radio-control
 #imu-sensors = { version = "0.1.8", default-features = false, features = ["vqm"] }
 imu-sensors = { git = "https://github.com/martinbudden/crate-imu-sensors", default-features = false, features = ["vqm"] }
 #imu-sensors = { path = "../imu-sensors", default-features = false, features = ["vqm"] }
-flash-lsa = { version = "0.1.0", default-features = false, optional = true }
+flash-lsa = { version = "0.1.1", default-features = false, optional = true }
 #flash-lsa = { git = "https://github.com/martinbudden/crate-flash-lsa", default-features = false, optional = true }
 #flash-lsa = { path = "../flash-lsa", default-features = false, optional = true }
 

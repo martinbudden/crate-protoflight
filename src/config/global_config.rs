@@ -145,7 +145,12 @@ pub fn fast_config_subscriber() -> Result<FastConfigSubscriber, TaskInitError> {
 macro_rules! define_configs {
     (
         general: [ $( $(#[$g_meta:meta])* ($g_enum:ident, $g_field:ident, $g_type:ty)),* $(,)?],
-        fast: [ $( $(#[$p_meta:meta])* ($p_enum:ident, $p_field:ident, $p_type:ty)),* $(,)?]
+        // profiles are included in `struct GlobalConfig` but not `enum ConfigItem`
+        profile: [ $( $(#[$p_meta:meta])* ($p_enum:ident, $p_field:ident, $p_type:ty)),* $(,)?],
+        // items are included in `enum ConfigItem` but not `struct GlobalConfig`
+        item: [ $( $(#[$i_meta:meta])* ($i_enum:ident, $i_field:ident, $i_type:ty)),* $(,)?],
+        // fast are included in `struct GlobalConfig` and `enum FastConfigItem`
+        fast: [ $( $(#[$f_meta:meta])* ($f_enum:ident, $f_field:ident, $f_type:ty)),* $(,)?],
     ) => {
         #[derive(Clone, Copy, Debug, PartialEq)]
         pub struct GlobalConfig {
@@ -156,6 +161,10 @@ macro_rules! define_configs {
             $(
                 $(#[$p_meta])*
                 pub $p_field: $p_type,
+            )*
+            $(
+                $(#[$f_meta])*
+                pub $f_field: $f_type,
             )*
         }
 
@@ -169,6 +178,10 @@ macro_rules! define_configs {
                     $(
                         $(#[$p_meta])*
                         $p_field: <$p_type>::new(),
+                    )*
+                    $(
+                        $(#[$f_meta])*
+                        $f_field: <$f_type>::new(),
                     )*
                  }
             }
@@ -187,7 +200,11 @@ macro_rules! define_configs {
             $(
                 $(#[$g_meta])*
                 $g_enum($g_type)
-            ),*
+            ),*,
+            $(
+                $(#[$i_meta])*
+                $i_enum($i_type)
+            ),*,
         }
 
         #[allow(unused)]
@@ -195,8 +212,8 @@ macro_rules! define_configs {
         #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         pub enum FastConfigItem {
             $(
-                $(#[$p_meta])*
-                $p_enum($p_type)
+                $(#[$f_meta])*
+                $f_enum($f_type)
             ),*
         }
     };
@@ -207,8 +224,6 @@ define_configs!(
     general: [
         (System, system, SystemConfig),
         (Schema, schema_version, SchemaVersion),
-        (Rates, rates, RatesConfig), // for messaging
-        (RateProfiles, rate_profiles, RateProfiles), // for saving to config
         (Failsafe, failsafe, FailsafeConfig),
         (FlightControlFilters, flight_control_filters, FlightControllerFiltersConfig),
         (ImuFilters, imu_filter_bank, ImuFilterBankConfig),
@@ -246,8 +261,6 @@ define_configs!(
 
         #[cfg(feature = "battery")]
         (Battery, battery, BatteryConfig),
-        #[cfg(feature = "battery")]
-        (BatteryProfile, battery_profiles, BatteryProfiles),
 
         #[cfg(feature = "blackbox")]
         (Blackbox, blackbox, BlackboxConfig),
@@ -281,6 +294,14 @@ define_configs!(
         #[cfg(feature = "vtx")]
         (Vtx, vtx, VtxConfig),
     ],
+    profile: [
+        (RateProfiles, rate_profiles, RateProfiles), // for saving to config
+        #[cfg(feature = "battery")]
+        (BatteryProfile, battery_profiles, BatteryProfiles),
+    ],
+    item: [
+        (Rates, rates, RatesConfig), // for messaging
+    ],
     // GyroPid configs are defined separately so they can have their own PubSub channel.
     fast: [
         (RollRate, pid_roll_rate, PidConfig),
@@ -288,7 +309,7 @@ define_configs!(
         (YawRate, pid_yaw_rate, PidConfig),
         (RollAngle, pid_roll_angle, PidConfig),
         (PitchAngle, pid_pitch_angle, PidConfig),
-    ]
+    ],
 );
 
 #[cfg(test)]
@@ -308,6 +329,6 @@ mod tests {
     #[test]
     fn global_config_new() {
         let config = GlobalConfig::new();
-        assert_eq!(config.rates, RatesConfig::new());
+        assert_eq!(config.system, SystemConfig::new());
     }
 }

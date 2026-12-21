@@ -40,7 +40,7 @@ generate_config_handlers!(motor_mixers, Mixer, Key::MIXER_CONFIG, 256);
 generate_config_handlers!(motor_mixers, Motor, Key::MOTOR_CONFIG, 256);
 generate_config_handlers!(motor_mixers, MotorDevice, Key::MOTOR_DEVICE_CONFIG, 256);
 generate_config_handlers!(motor_mixers, DynamicIdleController, Key::DYNAMIC_IDLE_CONTROLLER_CONFIG, 256);
-generate_config_handlers!(radio_controllers, Rates, Key::RATES0, 256);
+generate_config_handlers!(radio_controllers, Rates, Key::RATE_PROFILE0, 256);
 #[cfg(feature = "barometer")]
 generate_config_handlers!(crate::barometers, Barometer, Key::BAROMETER_CONFIG, 256);
 #[cfg(feature = "magnetometer")]
@@ -74,7 +74,7 @@ impl Nvs {
         Self::load_motor_config(&mut config.motor, &mut map_storage).await?;
         Self::load_motor_device_config(&mut config.motor_device, &mut map_storage).await?;
         Self::load_dynamic_idle_controller_config(&mut config.dynamic_idle_controller, &mut map_storage).await?;
-        Self::load_rates_config(&mut config.rates, &mut map_storage).await?;
+        //Self::load_rates_config(&mut config.rates, &mut map_storage).await?;
         Self::load_arming_config(&mut config.arming, &mut map_storage).await?;
 
         #[cfg(feature = "barometer")]
@@ -119,8 +119,8 @@ impl Nvs {
         Self::save_dynamic_idle_controller_config(&config.dynamic_idle_controller, &mut map_storage).await?;
         Self::save_arming_config(&config.arming, &mut map_storage).await?;
 
-        Self::save_rates_config(&config.rates, &mut map_storage).await?;
-        Self::save_battery_profile_config(&config.battery_profiles, &mut map_storage).await?;
+        //Self::save_rates_config(&config.rates, &mut map_storage).await?;
+        //Self::save_battery_profile_config(&config.battery_profiles, &mut map_storage).await?;
 
         #[cfg(feature = "barometer")]
         Self::save_barometer_config(&config.barometer, &mut map_storage).await?;
