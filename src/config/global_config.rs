@@ -12,12 +12,12 @@ use crate::{
     autopilot::{AutopilotConfig, PositionHoldConfig},
     battery_sensors::{CurrentSensorAdcConfig, CurrentSensorVirtualConfig, VoltageSensorAdcConfig},
     config::{
-        AccConfig, FailsafeConfig, ImuConfig, PidProcessConfig, RateProfiles, RcControlsConfig, RxConfig,
+        AccConfig, FailsafeConfig, ImuConfig, PidProcessConfig, PidProfiles, RateProfiles, RcControlsConfig, RxConfig,
         SchemaVersion, SensorFlags, SystemConfig,
     },
     flight::{
-        AntiGravityConfig, ArmingConfig, CrashFlipConfig, CrashRecoveryConfig, DMaxConfig, FeatureFlags,
-        FlightControllerFiltersConfig, GyroConfig, ImuFilterBankConfig, ItermRelaxConfig, PidConfig, TpaConfig,
+        ArmingConfig, CrashFlipConfig, DMaxConfig, FeatureFlags,
+        FlightControllerFiltersConfig, GyroConfig, ImuFilterBankConfig, ItermRelaxConfig, PidConfig,
         YawSpinRecoveryConfig,
     },
     tasks::TaskInitError,
@@ -233,11 +233,8 @@ define_configs!(
         (Motor, motor, MotorConfig),
         (MotorDevice, motor_device, MotorDeviceConfig),
         (DynamicIdleController, dynamic_idle_controller, DynamicIdleControllerConfig),
-        (Tpa, tpa, TpaConfig),
         (YawSpinRecovery, yaw_spin_recovery, YawSpinRecoveryConfig),
         (CrashFlip, crash_flip, CrashFlipConfig),
-        (CrashRecovery, crash_recovery, CrashRecoveryConfig),
-        (AntiGravity, anti_gravity, AntiGravityConfig),
         (DMax, dmax, DMaxConfig),
         (ItermRelax, iterm_relax, ItermRelaxConfig),
         (Rx, rx, RxConfig),
@@ -295,6 +292,7 @@ define_configs!(
         (Vtx, vtx, VtxConfig),
     ],
     profile: [
+        (PidProfiles, pid_profiles, PidProfiles), // for saving to config
         (RateProfiles, rate_profiles, RateProfiles), // for saving to config
         #[cfg(feature = "battery")]
         (BatteryProfile, battery_profiles, BatteryProfiles),

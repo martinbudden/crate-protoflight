@@ -9,5 +9,6 @@ mod nvs_flash_lsa;
 mod nvs_hardware;
 mod nvs_keys;
 mod nvs_sequential;
+mod nvs_set_config_by_key;
 
 pub use nvs_keys::Nvs;

@@ -24,14 +24,35 @@ impl NvsKey {
     // Part of PID profile
     // Note that keys of items in PID profile must go up in jumps of 4, since 1 key is used for each profile
     pub const FLIGHT_CONTROLLER_FILTERS_CONFIG: u16 = 0x0400;
-    pub const FLIGHT_CONTROLLER_FLIGHTMODE_CONFIG: u16 = 0x404;
-    pub const FLIGHT_CONTROLLER_TPA_CONFIG: u16 = 0x408;
-    pub const FLIGHT_CONTROLLER_ANTI_GRAVITY_CONFIG: u16 = 0x040C;
-    pub const FLIGHT_CONTROLLER_DMAX_CONFIG: u16 = 0x0410;
-    pub const FLIGHT_CONTROLLER_ITERM_RELAX_CONFIG: u16 = 0x0414;
-    pub const FLIGHT_CONTROLLER_YAW_SPIN_RECOVERY_CONFIG: u16 = 0x0418;
-    pub const FLIGHT_CONTROLLER_CRASH_RECOVERY_CONFIG: u16 = 0x041C;
-    pub const FLIGHT_CONTROLLER_SIMPLIFIED_PID_SETTINGS: u16 = 0x0420;
+    pub const FLIGHTMODE_CONFIG0: u16 = 0x404;
+    pub const FLIGHTMODE_CONFIG1: u16 = 0x405;
+    pub const FLIGHTMODE_CONFIG2: u16 = 0x406;
+    pub const FLIGHTMODE_CONFIG3: u16 = 0x407;
+    pub const TPA_CONFIG0: u16 = 0x408;
+    pub const TPA_CONFIG1: u16 = 0x409;
+    pub const TPA_CONFIG2: u16 = 0x40A;
+    pub const TPA_CONFIG3: u16 = 0x40B;
+    pub const ANTI_GRAVITY_CONFIG0: u16 = 0x040C;
+    pub const ANTI_GRAVITY_CONFIG1: u16 = 0x040D;
+    pub const ANTI_GRAVITY_CONFIG2: u16 = 0x040E;
+    pub const ANTI_GRAVITY_CONFIG3: u16 = 0x040F;
+    pub const DMAX_CONFIG0: u16 = 0x0410;
+    pub const DMAX_CONFIG1: u16 = 0x0411;
+    pub const DMAX_CONFIG2: u16 = 0x0412;
+    pub const DMAX_CONFIG3: u16 = 0x0413;
+    pub const ITERM_RELAX_CONFIG0: u16 = 0x0414;
+    pub const ITERM_RELAX_CONFIG1: u16 = 0x0415;
+    pub const ITERM_RELAX_CONFIG2: u16 = 0x0416;
+    pub const ITERM_RELAX_CONFIG3: u16 = 0x0417;
+    pub const YAW_SPIN_RECOVERY_CONFIG0: u16 = 0x0418;
+    pub const YAW_SPIN_RECOVERY_CONFIG1: u16 = 0x0419;
+    pub const YAW_SPIN_RECOVERY_CONFIG2: u16 = 0x041A;
+    pub const YAW_SPIN_RECOVERY_CONFIG3: u16 = 0x041B;
+    pub const CRASH_RECOVERY_CONFIG0: u16 = 0x041C;
+    pub const CRASH_RECOVERY_CONFIG1: u16 = 0x041D;
+    pub const CRASH_RECOVERY_CONFIG2: u16 = 0x041E;
+    pub const CRASH_RECOVERY_CONFIG3: u16 = 0x041F;
+    pub const SIMPLIFIED_PID_SETTINGS: u16 = 0x0420;
     pub const GYRO_CONFIG: u16 = 0x0424;
     pub const DYNAMIC_IDLE_CONTROLLER_CONFIG: u16 = 0x0428;
 

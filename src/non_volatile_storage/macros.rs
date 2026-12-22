@@ -14,29 +14,6 @@ use $location::[<$prefix Config>];
 // Note: $prefix:snake is a feature of the `paste` crate.
 
 impl Nvs {
-/// Generate the `load` function.
-#[allow(unused)]
-pub async fn [<load_ $prefix:snake _config>]<F, C>( // convert prefix to snake case
-    config: &mut [<$prefix Config>],
-    storage: &mut MapStorage<u16, F, C>,
-) -> Result<(), sequential_storage::Error<F::Error>>
-where
-    F: NorFlash,
-    C: CacheImpl<u16>,
-{
-    let mut buffer = [0u8; $buf_size];
-    let stored = storage.fetch_item::<Option<[<$prefix Config>]>>(&mut buffer, &$key).await?;
-    match stored {
-        Some(Some(loaded_data)) => {
-            *config = loaded_data;
-        }
-        None | Some(None) => {
-            *config = [<$prefix Config>]::default();
-        }
-    }
-    Ok(())
-}
-
 /// Generate the `save` function.
 #[allow(unused)]
 pub async fn [<save_ $prefix:snake _config>]<F, C>( // convert prefix to snake case

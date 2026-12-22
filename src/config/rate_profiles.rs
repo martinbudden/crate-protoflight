@@ -4,9 +4,10 @@ use core::ops::{Index, IndexMut};
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-use radio_controllers::RatesConfig;
 #[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
+
+use radio_controllers::RatesConfig;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]

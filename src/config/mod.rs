@@ -6,6 +6,7 @@ mod flight_dynamics_trims;
 mod global_config;
 mod imu_config;
 mod pid_process_config;
+mod pid_profiles;
 mod rate_profiles;
 mod rc_controls_config;
 mod rx_config;
@@ -27,6 +28,8 @@ pub use global_config::{FastConfigItem, FastConfigPublisher, FastConfigSubscribe
 pub use global_config::{GLOBAL_CONFIG, GlobalConfig};
 pub use imu_config::ImuConfig;
 pub use pid_process_config::PidProcessConfig;
+#[allow(unused)]
+pub use pid_profiles::{PidProfile, PidProfiles};
 #[allow(unused)]
 pub use rate_profiles::{RateProfile, RateProfiles};
 pub use rc_controls_config::RcControlsConfig;

@@ -68,32 +68,13 @@ impl Nvs {
 
         let mut config = GLOBAL_CONFIG.lock().await;
 
-        Self::load_acc_config(&mut config.acc, &mut map_storage).await?;
-        Self::load_imu_config(&mut config.imu, &mut map_storage).await?;
-        Self::load_mixer_config(&mut config.mixer, &mut map_storage).await?;
-        Self::load_motor_config(&mut config.motor, &mut map_storage).await?;
-        Self::load_motor_device_config(&mut config.motor_device, &mut map_storage).await?;
-        Self::load_dynamic_idle_controller_config(&mut config.dynamic_idle_controller, &mut map_storage).await?;
-        //Self::load_rates_config(&mut config.rates, &mut map_storage).await?;
-        Self::load_arming_config(&mut config.arming, &mut map_storage).await?;
-
-        #[cfg(feature = "barometer")]
-        Self::load_barometer_config(&mut config.barometer, &mut map_storage).await?;
-
-        #[cfg(feature = "magnetometer")]
-        Self::load_magnetometer_config(&mut config.magnetometer, &mut map_storage).await?;
-
-        #[cfg(feature = "rangefinder")]
-        Self::load_rangefinder_config(&mut config.rangefinder, &mut map_storage).await?;
-
-        #[cfg(feature = "battery")]
-        Self::load_battery_config(&mut config.battery, &mut map_storage).await?;
-
-        #[cfg(feature = "blackbox")]
-        Self::load_blackbox_config(&mut config.blackbox, &mut map_storage).await?;
-
-        #[cfg(feature = "osd")]
-        Self::load_osd_config(&mut config.osd, &mut map_storage).await?;
+        let mut data_buffer = [0u8; 256];
+        // Create an iterator over all non-corrupted items in the log
+        let mut iter = map_storage.fetch_all_items(&mut data_buffer).await?;
+        // Walk the log sequentially; later entries for the same key overwrite earlier ones
+        while let Some((key, value)) = iter.next::<u32>(&mut data_buffer).await? {
+            Self::set_config_by_key(&mut config, key, &data_buffer);
+        }
 
         Ok(())
     }
@@ -254,6 +235,7 @@ impl Nvs {
         Ok(())
     }
 }
+
 #[cfg(all(test, feature = "std"))]
 mod tests {
     use embedded_storage_file::{NorMemoryAsync, NorMemoryInFile};
